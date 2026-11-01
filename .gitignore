@@ -1,0 +1,18 @@
+# Artefatos e dependências locais
+node_modules/
+dist/
+build/
+coverage/
+*.log
+tmp/
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+
+# IDE e sistema
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
