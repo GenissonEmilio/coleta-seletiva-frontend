@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Coleta Seletiva",
+    "slug": "coleta-seletiva",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "scheme": "coleta-seletiva",
+    "platforms": ["ios", "android", "web"],
+    "android": { "package": "br.edu.ifs.web1.coletaseletiva" },
+    "ios": { "bundleIdentifier": "br.edu.ifs.web1.coletaseletiva", "supportsTablet": true },
+    "web": { "bundler": "metro", "name": "Coleta Seletiva", "output": "single" }
+  }
+}

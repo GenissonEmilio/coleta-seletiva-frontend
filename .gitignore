@@ -3,6 +3,9 @@ node_modules/
 dist/
 build/
 coverage/
+.expo/
+playwright-report/
+test-results/
 *.log
 tmp/
 

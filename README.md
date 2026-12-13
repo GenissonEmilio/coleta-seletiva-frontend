@@ -1,43 +1,127 @@
-# Coleta Seletiva - Frontend
+# Coleta Seletiva — Frontend
 
-Interface web do projeto acadêmico de Programação Web I. Repositório privado preparado para a Unidade 2; **ainda não há aplicação, dependências ou telas executáveis**.
+React Native com Expo e suporte web para Programação Web I. Esta rodada entrega
+FE-01 a FE-06: base, HTTP, navegação, componentes, login, materiais e moradores/endereços.
 
-O backend da primeira unidade será implementado manualmente pela equipe em [coleta-seletiva-backend](https://github.com/GenissonEmilio/coleta-seletiva-backend).
+## Executar
 
-## Planejamento compartilhado
+Requer Node.js 22.23.1 (ou versão compatível com Expo 58), npm e o backend atualizado.
+Versões estão fixadas no manifest e no lockfile.
 
-- [Guia de implementação e divisão das três pessoas](https://github.com/GenissonEmilio/coleta-seletiva-backend/blob/main/docs/GUIA_IMPLEMENTACAO.md)
-- [Requisitos e critérios de aceite](https://github.com/GenissonEmilio/coleta-seletiva-backend/blob/main/docs/REQUISITOS.md)
-- [Contrato proposto da API](https://github.com/GenissonEmilio/coleta-seletiva-backend/blob/main/docs/CONTRATO_API.md)
-- [Issues da primeira unidade](https://github.com/GenissonEmilio/coleta-seletiva-backend/issues)
+```bash
+npm ci
+cp .env.example .env
+npm run web
+```
 
-O guia no backend é a fonte central de planejamento, evitando duas cópias divergentes.
+O navegador abre em `http://localhost:8081`. A variável pública
+`EXPO_PUBLIC_API_URL` inclui `/api/v1`, por exemplo `http://localhost:8080/api/v1`.
+Reinicie o Expo ao alterar o `.env`. Não coloque senhas ou tokens em `EXPO_PUBLIC_*`.
 
-## Divisão na Unidade 2
+Para Android/iOS, execute `npm start` e leia o QR Code no Expo Go compatível com
+SDK 58, em um aparelho na mesma rede. Use o IP local do computador na URL da API:
+`localhost` no aparelho aponta para o próprio aparelho. No emulador Android padrão,
+use `10.0.2.2`. O backend precisa escutar na interface de rede apropriada.
+`npm run android` e `npm run ios` abrem um dispositivo disponível; simulador iOS
+requer macOS. Não é necessário gerar projetos nativos para usar Expo Go.
 
-| Integrante | Telas e fluxos |
+## Backend e acesso
+
+Esta versão usa o contrato da [PR #49 do backend](https://github.com/GenissonEmilio/coleta-seletiva-backend/pull/49).
+Enquanto ela não estiver na main, use a branch `feat/refatorar-paginacao-permissoes`
+daquele repositório. A seleção fictícia de ator foi substituída por login.
+
+Siga o README do backend para PostgreSQL e API. Configure `APP_ADMIN_EMAIL` e
+`APP_ADMIN_PASSWORD` para criar o primeiro administrador, ou use o perfil `demo`
+com uma `DEMO_PASSWORD` escolhida localmente. No demo, os e-mails são:
+
+| E-mail | Perfil |
 | --- | --- |
-| Genisson Emilio dos Santos - @GenissonEmilio | Administração de materiais e agendamento/recusa/cancelamento |
-| Felipe Menezes de Jesus - @felipmz | Moradores, endereços, pontos, materiais aceitos e execução/reagendamento |
-| Jośe Herbert Andrade silva - @Jose-Herbert-13 | Consulta pública, solicitação com vários itens, lista/detalhe/histórico e indicadores |
+| `admin@demo.exemplo.org` | Administrador |
+| `maria@demo.exemplo.org` | Morador |
+| `ana@demo.exemplo.org` | Operador |
+| `bruno@demo.exemplo.org` | Operador |
 
-Cada integrante implementa e valida a integração dos seus fluxos. Os três revisam os componentes compartilhados e a demonstração completa.
+Entre pela aba **Conta**. Cadastro público cria somente morador. Administradores
+mantêm materiais e consultam/cadastram moradores por ID; moradores cuidam dos
+próprios dados e endereços. O painel do operador pertence às próximas issues.
 
-## Antes de implementar
+O token fica em memória e é enviado como Bearer. Recarregar a aplicação exige
+novo login. Sair, expirar ou receber 401 da sessão corrente limpa consultas,
+formulários e endereço selecionado. As permissões continuam validadas pela API.
 
-1. Criar e revisar os protótipos previstos na Etapa 1 do PDF, seguindo a issue PLAN-03 no backend.
-2. Confirmar com o professor a stack de frontend. Proposta inicial: HTML, CSS e JavaScript modular; o PDF exige responsividade e comportamentos, sem fixar framework.
-3. Fechar contrato, tratamento de erros, paginação e seleção de ator fictício com o backend.
-4. Só então definir estrutura, dependências e comandos de execução e registrá-los neste README.
+O backend aceita por padrão as origens `http://localhost:8081` e
+`http://127.0.0.1:8081`. Outra origem web exige configurar no servidor
+`APP_CORS_ALLOWED_ORIGINS`, com origens exatas separadas por vírgula.
+O aplicativo nativo não depende de CORS.
 
-## Critérios da interface
+## Organização e divisão
 
-- Funcionar em 360 px e 1366 px sem rolagem horizontal nas telas principais.
-- Identificar campos obrigatórios e mostrar erros próximos aos campos.
-- Confirmar cancelamentos e tratar carregamento, vazio, sucesso e falha.
-- Cobrir consulta de pontos/materiais, cadastros, administração, vínculo de materiais, solicitação com itens, histórico, operador e resumo.
-- Exibir as unidades corretas e quantidades efetivas separadas das estimadas.
-- Manter regras e validações de negócio no backend; não versionar segredos.
-- Selecionar ator para demonstração não constitui autenticação.
+```text
+App.tsx
+src/
+  navigation/AppNavigator.tsx
+  screens/
+  components/ui.tsx
+  context/SessionContext.tsx
+  services/
+  types/
+  theme.ts
+tests/
+e2e/
+scripts/validar-integracao.py
+```
 
-As issues de implementação do frontend serão detalhadas na Unidade 2, após revisão dos protótipos e estabilização dos contratos. Este repositório não inclui funcionalidades geradas automaticamente.
+Consulte os [contratos compartilhados](docs/CONTRATOS_FRONTEND.md) antes de criar
+novos módulos. As páginas enviam `page`/`size` e recebem `number` do Spring.
+Filtros reiniciam a página. O banco ordena e pagina. O cliente preserva os erros
+por campo e não repete mutações automaticamente. O endereço selecionado no
+contexto pertence ao próprio morador e fica disponível para FE-11.
+
+| Integrante | Issues desta rodada |
+| --- | --- |
+| Genisson Emilio dos Santos — @GenissonEmilio | FE-01 a FE-06: base, HTTP, componentes, acesso, materiais, moradores/endereços |
+| Jośe Herbert Andrade Silva — @Jose-Herbert-13 | FE-07 a FE-12: pontos, vínculos, operadores, consulta pública e solicitações |
+| Felipe Menezes de Jesus — @felipmz | FE-13 a FE-18: ações de solicitações, indicadores, aceite e reprodução |
+
+## Validar
+
+```bash
+npm run check:expo
+npm run typecheck
+npm test
+npm run export:web
+npm run export:android
+```
+
+O web fica em `dist`. O Android fica em `build/android`: é a verificação do
+bundle nativo, sem produzir APK. Para testar com API real, Docker, Python 3,
+JDK e Google Chrome:
+
+```bash
+python3 -B scripts/validar-integracao.py --backend /caminho/coleta-seletiva-backend
+```
+
+O roteiro gera credenciais, PostgreSQL descartável de até 512 MiB/uma CPU,
+API e export web. Testa 360 px e 1366 px com um worker, sem usar o `.env` ou
+banco de desenvolvimento do backend, e encerra seus próprios processos.
+As portas 8080 e 8081 precisam estar livres; `--api-port` e `--web-port` alteram
+as portas. `--usar-builds-existentes` exige que API e export web já correspondam
+ao código e às URLs atuais. `--evidencias` salva capturas em `docs/evidencias/imagens`.
+
+Para executar `npm run test:e2e` diretamente, configure `E2E_API_URL`,
+`E2E_WEB_URL`, `E2E_ADMIN_EMAIL` e `E2E_PASSWORD` para um ambiente reservado aos
+testes: os cenários criam cadastros. O canal do navegador pode ser alterado em
+`E2E_BROWSER_CHANNEL` (padrão `chrome`).
+
+Neste notebook, use o limitador de recursos local para builds/testes pesados,
+com no máximo dois workers e reserva de 3 GiB para o desktop. Não contorne
+recusas do limitador. Evidências: [FE-01 a FE-06](docs/evidencias/FE-01-a-FE-06.md).
+
+## Referências
+
+- [Requisitos](https://github.com/GenissonEmilio/coleta-seletiva-backend/blob/main/docs/REQUISITOS.md)
+- [Contrato da API](https://github.com/GenissonEmilio/coleta-seletiva-backend/blob/feat/refatorar-paginacao-permissoes/docs/CONTRATO_API.md)
+- [Guia da equipe](https://github.com/GenissonEmilio/coleta-seletiva-backend/blob/main/docs/GUIA_IMPLEMENTACAO.md)
+- [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/)
+- [React Navigation](https://reactnavigation.org/docs/getting-started/)
