@@ -1,5 +1,5 @@
 import type { ErroCampo } from '../types/api';
-import { fetchComOperadores } from '../mocks/operadoresMock';
+import { fetchComSolicitacoes } from '../mocks/solicitacoesMock';
 
 export type Query = Record<string, string | number | boolean | null | undefined>;
 export interface RequestOptions { signal?: AbortSignal; anonymous?: boolean }
@@ -115,5 +115,5 @@ export const api = createApiClient({
   baseUrl: usarMock
     ? 'http://localhost:8080/api/v1'
     : process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8080/api/v1',
-  fetcher: usarMock ? fetchComOperadores : undefined,
+  fetcher: usarMock ? fetchComSolicitacoes : undefined,
 });
