@@ -8,6 +8,7 @@ import InicioScreen from '../screens/InicioScreen';
 import ContaScreen from '../screens/ContaScreen';
 import MateriaisScreen from '../screens/MateriaisScreen';
 import MoradoresScreen from '../screens/MoradoresScreen';
+import OperadoresScreen from '../screens/OperadoresScreen';
 import PontosScreen from '../screens/PontosScreen';
 import { colors } from '../theme';
 
@@ -15,6 +16,7 @@ export type RootTabs = {
   Inicio: undefined;
   Materiais: undefined;
   Pontos: undefined;
+  Operadores: undefined;
   Moradores: undefined;
   Conta: undefined;
 };
@@ -25,6 +27,7 @@ const labels = {
   Inicio: 'Início',
   Materiais: 'Materiais',
   Pontos: 'Pontos',
+  Operadores: 'Operadores',
   Moradores: 'Moradores',
   Conta: 'Conta',
 };
@@ -33,6 +36,7 @@ const icons = {
   Inicio: '⌂',
   Materiais: '♻',
   Pontos: '⌖',
+  Operadores: '♙',
   Moradores: '♧',
   Conta: '◉',
 };
@@ -64,6 +68,7 @@ export default function AppNavigator() {
             Inicio: '',
             Materiais: 'materiais',
             Pontos: 'pontos',
+            Operadores: 'operadores',
             Moradores: 'moradores',
             Conta: 'conta',
           },
@@ -94,7 +99,7 @@ export default function AppNavigator() {
                 paddingBottom: Math.max(insets.bottom, 8),
               },
           tabBarItemStyle: { borderRadius: 10, marginVertical: 3 },
-          tabBarLabelStyle: { fontSize: width < 390 ? 10 : 12, fontWeight: '600' },
+          tabBarLabelStyle: { fontSize: width < 390 ? (contexto?.tipo === 'ADMINISTRADOR' ? 9 : 10) : 12, fontWeight: '600' },
           tabBarIcon: ({ color }) => (
             <Text style={{ color, fontSize: 23 }}>{icons[route.name]}</Text>
           ),
@@ -109,6 +114,10 @@ export default function AppNavigator() {
 
         {contexto?.tipo === 'ADMINISTRADOR' ? (
           <Tabs.Screen name="Pontos" component={PontosScreen} />
+        ) : null}
+
+        {contexto?.tipo === 'ADMINISTRADOR' ? (
+          <Tabs.Screen name="Operadores" component={OperadoresScreen} />
         ) : null}
 
         {contexto?.tipo === 'ADMINISTRADOR' || contexto?.tipo === 'MORADOR' ? (
