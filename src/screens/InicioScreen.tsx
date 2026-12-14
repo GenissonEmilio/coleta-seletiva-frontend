@@ -21,6 +21,8 @@ export default function InicioScreen() {
         <Button label="Consultar pontos de coleta" onPress={() => navigation.navigate('ConsultaPublica')} />
         <Button label={contexto ? 'Ver minha conta' : 'Entrar ou criar conta'} variant="secondary"
           onPress={() => navigation.navigate('Conta')} />
+        {contexto ? <Button label="Consultar solicitações" variant="secondary"
+          onPress={() => navigation.navigate('Solicitacoes')} /> : null}
       </View>
       <Text style={styles.heroNumber}>01 / SEPARAR PARA TRANSFORMAR</Text>
     </View>

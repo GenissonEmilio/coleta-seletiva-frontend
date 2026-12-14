@@ -3,7 +3,7 @@ import type { Contexto, ErroCampo, LoginResponse, Page } from '../types/api';
 import type { PontoPublicoDetalheResponse } from '../types/consultaPublica';
 import type { EnderecoResponse } from '../types/morador';
 import type { ItemSolicitacao, ItemSolicitacaoRequest, SolicitacaoCorrecaoRequest, SolicitacaoRequest,
-  SolicitacaoResponse } from '../types/solicitacao';
+  SolicitacaoResponse, SolicitacaoResumoResponse } from '../types/solicitacao';
 
 const enderecos: EnderecoResponse[] = [
   {
@@ -19,7 +19,88 @@ const enderecos: EnderecoResponse[] = [
 ];
 
 const solicitacoes = new Map<number, SolicitacaoResponse>();
+const nomesPontos = new Map<number, string>();
+let proximoId = 1;
 let preparar: Promise<void> | undefined;
+
+function semearSolicitacoes() {
+  for (let indice = 0; indice < 13; indice += 1) {
+    const id = 1001 + indice;
+    const moradorId = indice === 12 ? 2 : 1;
+    const pontoId = indice % 3 === 0 ? 1 : 3;
+    const criadaEm = indice % 2 === 0 ? '2026-12-12T00:00:00-03:00' : '2026-12-13T00:00:00-03:00';
+    const concluida = indice === 0;
+    const agendadaPara = concluida ? '2026-12-12T09:00:00-03:00' : null;
+    const concluidaEm = concluida ? '2026-12-12T09:30:00-03:00' : null;
+    const historico: SolicitacaoResponse['historico'] = [{
+      situacaoAnterior: null, situacaoNova: 'SOLICITADA', ocorridoEm: criadaEm,
+      responsavelTipo: 'MORADOR', responsavelId: moradorId, motivo: null, agendamentoNovo: null,
+    }];
+
+    if (agendadaPara && concluidaEm) {
+      historico.push(
+        {
+          situacaoAnterior: 'SOLICITADA', situacaoNova: 'AGENDADA', ocorridoEm: '2026-12-12T08:00:00-03:00',
+          responsavelTipo: 'OPERADOR', responsavelId: 1, motivo: null, agendamentoNovo: agendadaPara,
+        },
+        {
+          situacaoAnterior: 'AGENDADA', situacaoNova: 'EM_RECOLHIMENTO', ocorridoEm: agendadaPara,
+          responsavelTipo: 'OPERADOR', responsavelId: 1, motivo: null, agendamentoNovo: null,
+        },
+        {
+          situacaoAnterior: 'EM_RECOLHIMENTO', situacaoNova: 'CONCLUIDA', ocorridoEm: concluidaEm,
+          responsavelTipo: 'OPERADOR', responsavelId: 1, motivo: 'Recolhimento finalizado.', agendamentoNovo: null,
+        },
+      );
+    }
+
+    solicitacoes.set(id, {
+      id, protocolo: `CS-DEMO-${id}`, situacao: concluida ? 'CONCLUIDA' : 'SOLICITADA',
+      versao: concluida ? 3 : 0, criadaEm, agendadaPara, concluidaEm, moradorId, pontoId,
+      endereco: {
+        enderecoId: moradorId, logradouro: 'Rua das Acácias', numero: '51', semNumero: false,
+        bairro: 'Centro', municipio: 'Aracaju', uf: 'SE', cep: '49000000', complemento: 'Casa dos fundos',
+      },
+      observacoes: 'Endereço copiado no momento do pedido.',
+      itens: [{
+        materialId: 4, nomeMaterial: 'Vidro', unidade: 'KG', quantidadeEstimada: 2.5,
+        quantidadeEfetiva: concluida ? 2 : null,
+      }],
+      historico,
+    });
+  }
+}
+semearSolicitacoes();
+
+function podeConsultar(contexto: Contexto, registro: SolicitacaoResponse) {
+  return contexto.tipo === 'ADMINISTRADOR'
+    || (contexto.tipo === 'MORADOR' && contexto.id === registro.moradorId)
+    || (contexto.tipo === 'OPERADOR' && contexto.pontoIds.includes(registro.pontoId));
+}
+
+function listarSolicitacoes(url: URL, contexto: Contexto) {
+  const number = Number(url.searchParams.get('page') ?? 0);
+  const size = Number(url.searchParams.get('size') ?? 20);
+  const inicio = url.searchParams.get('inicio');
+  const fim = url.searchParams.get('fim');
+  const situacao = url.searchParams.get('situacao');
+  const pontoId = url.searchParams.get('pontoId');
+  const dados = [...solicitacoes.values()]
+    .filter((registro) => podeConsultar(contexto, registro)
+      && (!inicio || Date.parse(registro.criadaEm) >= Date.parse(inicio))
+      && (!fim || Date.parse(registro.criadaEm) < Date.parse(fim))
+      && (!situacao || registro.situacao === situacao)
+      && (!pontoId || registro.pontoId === Number(pontoId)))
+    .sort((a, b) => Date.parse(b.criadaEm) - Date.parse(a.criadaEm) || a.id - b.id);
+
+  const content: SolicitacaoResumoResponse[] = dados.slice(number * size, (number + 1) * size)
+    .map(({ id, protocolo, situacao: estado, criadaEm, agendadaPara, concluidaEm, moradorId, pontoId: ponto }) => ({
+      id, protocolo, situacao: estado, criadaEm, agendadaPara, concluidaEm, moradorId, pontoId: ponto,
+      nomePonto: nomesPontos.get(ponto) ?? `Ecoponto ${String(ponto).padStart(2, '0')}`,
+    }));
+
+  return json({ content, page: number, size, totalElements: dados.length, totalPages: Math.ceil(dados.length / size) });
+}
 
 function json(dados: unknown, status = 200) {
   return new Response(JSON.stringify(dados), {
@@ -64,6 +145,7 @@ async function validarDados(url: URL, moradorId: number, pontoId: number, endere
   const resposta = await fetchComOperadores(new URL(`/api/v1/publico/pontos/${pontoId}`, url).toString());
   if (!resposta.ok) return erro(409, 'PONTO_INDISPONIVEL', 'O ponto está indisponível para recolhimento.');
   const { ponto, materiais }: PontoPublicoDetalheResponse = await resposta.json();
+  nomesPontos.set(ponto.id, ponto.nome);
   if (!ponto.recolhimentoDomiciliar) return erro(409, 'PONTO_INDISPONIVEL', 'O ponto não faz recolhimento domiciliar.');
   if (!Array.isArray(entrada) || !entrada.length) return entradaInvalida('itens', 'Informe pelo menos um item.');
 
@@ -121,7 +203,7 @@ export const fetchComSolicitacoes: typeof fetch = async (input, init) => {
   const url = new URL(String(input));
   const metodo = init?.method ?? 'GET';
   const raiz = '/api/v1/solicitacoes';
-  const rota = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)(\/dados)?$/);
+  const rota = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)(\/dados|\/historico)?$/);
   const rotaEndereco = url.pathname.match(/^\/api\/v1\/moradores\/(\d+)\/enderecos$/);
   if (url.pathname.startsWith('/api/v1/publico/') || url.pathname === raiz || rota) {
     await (preparar ??= prepararPontos(url));
@@ -145,13 +227,12 @@ export const fetchComSolicitacoes: typeof fetch = async (input, init) => {
   }
   if (rotaEndereco) return fetchComOperadores(input, init);
 
+  if (url.pathname === raiz && metodo === 'GET') return listarSolicitacoes(url, contexto);
+
   const registro = rota ? solicitacoes.get(Number(rota[1])) : undefined;
-  if (rota && !rota[2] && metodo === 'GET') {
-    if (!registro) return naoEncontrada();
-    const permitido = contexto.tipo === 'ADMINISTRADOR'
-      || (contexto.tipo === 'MORADOR' && contexto.id === registro.moradorId)
-      || (contexto.tipo === 'OPERADOR' && contexto.pontoIds.includes(registro.pontoId));
-    return permitido ? json(registro) : naoEncontrada();
+  if (rota && rota[2] !== '/dados' && metodo === 'GET') {
+    if (!registro || !podeConsultar(contexto, registro)) return naoEncontrada();
+    return json(rota[2] === '/historico' ? registro.historico : registro);
   }
 
   if (contexto.tipo !== 'MORADOR' || contexto.id === null) {
@@ -163,7 +244,7 @@ export const fetchComSolicitacoes: typeof fetch = async (input, init) => {
     const dados = await validarDados(url, contexto.id, request.pontoId, request.enderecoId, request.itens);
     if (dados instanceof Response) return dados;
 
-    const id = solicitacoes.size + 1;
+    const id = proximoId++;
     const criadaEm = new Date().toISOString();
     const novo: SolicitacaoResponse = {
       ...dados, id, protocolo: `CS-MOCK-${String(id).padStart(4, '0')}`,
@@ -178,7 +259,7 @@ export const fetchComSolicitacoes: typeof fetch = async (input, init) => {
     return json(novo, 201);
   }
 
-  if (rota?.[2] && metodo === 'PUT') {
+  if (rota?.[2] === '/dados' && metodo === 'PUT') {
     if (!registro || registro.moradorId !== contexto.id) return naoEncontrada();
 
     const request = JSON.parse(String(init?.body ?? '{}')) as SolicitacaoCorrecaoRequest;

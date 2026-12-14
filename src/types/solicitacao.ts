@@ -57,3 +57,17 @@ export interface SolicitacaoResponse {
   itens: ItemSolicitacao[];
   historico: HistoricoSolicitacao[];
 }
+
+export interface SolicitacaoResumoResponse extends Pick<SolicitacaoResponse,
+  'id' | 'protocolo' | 'situacao' | 'criadaEm' | 'agendadaPara' | 'concluidaEm' | 'moradorId' | 'pontoId'> {
+  nomePonto: string;
+}
+
+export interface FiltrosSolicitacao {
+  inicio?: string;
+  fim?: string;
+  situacao?: SituacaoSolicitacao;
+  pontoId?: number;
+  page?: number;
+  size?: number;
+}

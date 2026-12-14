@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../context/SessionContext';
 import InicioScreen from '../screens/InicioScreen';
 import ConsultaPublicaScreen from '../screens/ConsultaPublicaScreen';
+import SolicitacoesScreen from '../screens/SolicitacoesScreen';
 import NovaSolicitacaoScreen from '../screens/NovaSolicitacaoScreen';
 import ContaScreen from '../screens/ContaScreen';
 import MateriaisScreen from '../screens/MateriaisScreen';
@@ -18,6 +19,7 @@ export type RootTabs = {
   Inicio: undefined;
   ConsultaPublica: undefined;
   NovaSolicitacao: { pontoId: number };
+  Solicitacoes: { id?: number } | undefined;
   Materiais: undefined;
   Pontos: undefined;
   Operadores: undefined;
@@ -31,6 +33,7 @@ const labels = {
   Inicio: 'Início',
   ConsultaPublica: 'Consulta pública',
   NovaSolicitacao: 'Nova solicitação',
+  Solicitacoes: 'Solicitações',
   Materiais: 'Materiais',
   Pontos: 'Pontos',
   Operadores: 'Operadores',
@@ -42,6 +45,7 @@ const icons = {
   Inicio: '⌂',
   ConsultaPublica: '⌕',
   NovaSolicitacao: '+',
+  Solicitacoes: '☷',
   Materiais: '♻',
   Pontos: '⌖',
   Operadores: '♙',
@@ -76,6 +80,7 @@ export default function AppNavigator() {
             Inicio: '',
             ConsultaPublica: 'consulta',
             NovaSolicitacao: { path: 'solicitar/:pontoId', parse: { pontoId: Number } },
+            Solicitacoes: { path: 'solicitacoes/:id?', parse: { id: Number } },
             Materiais: 'materiais',
             Pontos: 'pontos',
             Operadores: 'operadores',
@@ -119,6 +124,11 @@ export default function AppNavigator() {
         <Tabs.Screen name="Inicio" component={InicioScreen} />
         <Tabs.Screen name="ConsultaPublica" component={ConsultaPublicaScreen}
           options={{ tabBarItemStyle: { display: 'none' }, tabBarButton: () => null }} />
+
+        {contexto ? (
+          <Tabs.Screen name="Solicitacoes" component={SolicitacoesScreen}
+            options={{ tabBarItemStyle: { display: 'none' }, tabBarButton: () => null }} />
+        ) : null}
 
         {contexto?.tipo === 'MORADOR' ? (
           <Tabs.Screen name="NovaSolicitacao" component={NovaSolicitacaoScreen}
