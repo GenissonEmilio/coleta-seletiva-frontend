@@ -1,0 +1,73 @@
+import type { UnidadeMaterial } from './material';
+import type { EnderecoRequest } from './morador';
+
+export type SituacaoSolicitacao =
+  | 'SOLICITADA' | 'AGENDADA' | 'RECUSADA' | 'CANCELADA' | 'EM_RECOLHIMENTO' | 'CONCLUIDA';
+
+export interface ItemSolicitacaoRequest {
+  materialId: number;
+  quantidadeEstimada: number;
+}
+
+export interface SolicitacaoRequest {
+  enderecoId: number;
+  pontoId: number;
+  observacoes: string | null;
+  itens: ItemSolicitacaoRequest[];
+}
+
+export interface SolicitacaoCorrecaoRequest {
+  versao: number;
+  enderecoId: number;
+  itens: ItemSolicitacaoRequest[];
+}
+
+export interface EnderecoCopiado extends EnderecoRequest {
+  enderecoId: number;
+}
+
+export interface ItemSolicitacao extends ItemSolicitacaoRequest {
+  nomeMaterial: string;
+  unidade: UnidadeMaterial;
+  quantidadeEfetiva: number | null;
+}
+
+export interface HistoricoSolicitacao {
+  situacaoAnterior: SituacaoSolicitacao | null;
+  situacaoNova: SituacaoSolicitacao;
+  ocorridoEm: string;
+  responsavelTipo: 'MORADOR' | 'OPERADOR' | 'ADMIN';
+  responsavelId: number | null;
+  motivo: string | null;
+  agendamentoNovo: string | null;
+}
+
+export interface SolicitacaoResponse {
+  id: number;
+  protocolo: string;
+  situacao: SituacaoSolicitacao;
+  versao: number;
+  criadaEm: string;
+  agendadaPara: string | null;
+  concluidaEm: string | null;
+  moradorId: number;
+  pontoId: number;
+  endereco: EnderecoCopiado;
+  observacoes: string | null;
+  itens: ItemSolicitacao[];
+  historico: HistoricoSolicitacao[];
+}
+
+export interface SolicitacaoResumoResponse extends Pick<SolicitacaoResponse,
+  'id' | 'protocolo' | 'situacao' | 'criadaEm' | 'agendadaPara' | 'concluidaEm' | 'moradorId' | 'pontoId'> {
+  nomePonto: string;
+}
+
+export interface FiltrosSolicitacao {
+  inicio?: string;
+  fim?: string;
+  situacao?: SituacaoSolicitacao;
+  pontoId?: number;
+  page?: number;
+  size?: number;
+}

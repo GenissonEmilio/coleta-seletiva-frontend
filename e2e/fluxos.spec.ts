@@ -138,6 +138,7 @@ test('cadastro de morador, validação, endereço, seleção e troca de sessão'
   await page.getByRole('button', { name: 'Criar minha conta', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sair da conta', exact: true })).toBeVisible();
   await expect(page.getByLabel('Navegar para Materiais', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Navegar para Pontos', { exact: true })).toHaveCount(0);
   await navegar(page, 'Moradores');
   await page.getByRole('button', { name: 'Editar dados', exact: true }).click();
   await page.getByLabel('Nome').fill('Moradora atualizada');
@@ -201,4 +202,104 @@ test('login inválido, rede indisponível e navegação por teclado', async ({ p
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Senha')).toBeFocused();
   await semOverflow(page);
+});
+
+test('administração de pontos, validação e conflito com solicitações abertas', async ({ page }, info) => {
+  const nome = `Ecoponto do Ipê ${info.project.name}`;
+  const endereco = { logradouro: 'Rua do Ipê', semNumero: true, bairro: 'Centro',
+    municipio: 'Aracaju', uf: 'SE', cep: '49000000', complemento: 'Galpão 2' };
+  const botao = (name: string) => page.getByRole('button', { name, exact: true });
+  const campoTexto = (name: string) => page.getByRole('textbox', { name, exact: true });
+  const resposta = (metodo: string, caminho: string) => page.waitForResponse((response) =>
+    response.request().method() === metodo && new URL(response.url()).pathname.endsWith(caminho));
+
+  await entrar(page);
+  await navegar(page, 'Pontos');
+  await botao('Novo ponto').click();
+  const invalido = resposta('POST', '/pontos');
+  await botao('Salvar ponto').click();
+  expect((await invalido).status()).toBe(400);
+  for (const campo of ['Nome', 'Logradouro', 'Bairro', 'Município', 'UF', 'CEP']) {
+    await expect(campoTexto(campo)).toHaveAttribute('aria-invalid', 'true');
+  }
+  await foto(page, `pontos-cadastro-invalido-${info.project.name}`);
+  await campoTexto('Nome').fill(nome);
+  await campoTexto('Logradouro').fill(endereco.logradouro);
+  await campoTexto('Bairro').fill(endereco.bairro);
+  await campoTexto('Município').fill(endereco.municipio);
+  await campoTexto('UF').fill('se');
+  await campoTexto('CEP').fill('49000-000');
+  await campoTexto('Complemento').fill(endereco.complemento);
+  await campoTexto('Contato').fill('ecoponto@example.org');
+  await campoTexto('Horários').fill('Seg a sex, 8h às 17h');
+  await page.getByRole('switch', { name: 'Sem número', exact: true }).click();
+  await expect(campoTexto('Número')).toHaveAttribute('readonly', '');
+  await page.getByRole('switch', { name: 'Recolhimento domiciliar', exact: true }).click();
+
+  const cadastro = resposta('POST', '/pontos');
+  await botao('Salvar ponto').click();
+  const criado = await cadastro;
+  expect(criado.status()).toBe(201);
+  const { id } = await criado.json();
+  await expect(page.getByText('Ponto cadastrado.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Rua do Ipê, s/n', { exact: true })).toBeVisible();
+  await foto(page, `pontos-detalhe-${info.project.name}`);
+
+  await page.getByRole('button', { name: 'Editar', exact: true }).click();
+  await expect(campoTexto('Contato')).toHaveValue('ecoponto@example.org');
+  await foto(page, `pontos-edicao-${info.project.name}`);
+  await campoTexto('Horários').fill('Seg a sáb, 9h às 18h');
+  await botao('Salvar ponto').click();
+  await expect(page.getByText('Ponto atualizado.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Seg a sáb, 9h às 18h', { exact: true })).toBeVisible();
+
+  await botao('Inativar').click();
+  await botao('Inativar').last().click();
+  await expect(page.getByText('Ponto inativado.', { exact: true })).toBeVisible();
+  await botao('Voltar à lista').click();
+  await page.getByRole('radio', { name: 'Ativos', exact: true }).click();
+  await expect(page.getByText('Carregando pontos…')).toHaveCount(0);
+  await expect(botao(`Detalhes de ${nome}`)).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Inativos', exact: true }).click();
+  await botao(`Detalhes de ${nome}`).click();
+  await botao('Reativar').click();
+  await botao('Reativar').last().click();
+  await expect(page.getByText('Ponto reativado.', { exact: true })).toBeVisible();
+
+  const material = await api('POST', '/materiais', { nome: `Vidro FE-07 ${stamp}-${info.project.name}`, unidade: 'KG' });
+  await api('PUT', `/pontos/${id}/materiais/${material.id}`, {});
+  const morador = await api('POST', '/auth/cadastro', {
+    nome: 'Moradora do Ipê', email: `pontos-${stamp}-${info.project.name}@example.org`, senha,
+  }, '');
+  const doMorador = await api('POST', `/moradores/${morador.contexto.id}/enderecos`, endereco, morador.token);
+  await api('POST', '/solicitacoes', {
+    enderecoId: doMorador.id, pontoId: id, itens: [{ materialId: material.id, quantidadeEstimada: 1 }],
+  }, morador.token);
+
+  const bloqueio = resposta('PATCH', `/pontos/${id}/situacao`);
+  await botao('Inativar').click();
+  await botao('Inativar').last().click();
+  const conflito = await bloqueio;
+  expect(conflito.status()).toBe(409);
+  const { codigo, mensagem } = await conflito.json();
+  expect(codigo).toBe('PONTO_COM_SOLICITACOES_ABERTAS');
+  await expect(page.getByText(mensagem, { exact: true })).toBeVisible();
+  await expect(botao('Inativar')).toBeEnabled();
+  expect((await api('GET', `/pontos/${id}`)).ativo).toBe(true);
+  await foto(page, `pontos-bloqueio-${info.project.name}`);
+  await botao('Voltar à lista').click();
+  await expect(botao(`Detalhes de ${nome}`)).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Ativos', exact: true }).click();
+  await expect(botao(`Detalhes de ${nome}`)).toBeVisible();
+  await foto(page, `pontos-lista-${info.project.name}`);
+
+  for (let i = 0; i < 11; i++) {
+    await api('POST', '/pontos', { ...endereco, nome: `Ponto ${info.project.name} ${i}`, recolhimentoDomiciliar: false });
+  }
+  await page.getByRole('radio', { name: '10', exact: true }).click();
+  await expect(page.getByText(/Página 1 de [2-9]/)).toBeVisible();
+  await botao('Próxima').click();
+  await expect(page.getByText(/Página 2 de [2-9]/)).toBeVisible();
+  await page.getByRole('radio', { name: 'Inativos', exact: true }).click();
+  await expect(page.getByText('Nenhum ponto encontrado', { exact: true })).toBeVisible();
 });
