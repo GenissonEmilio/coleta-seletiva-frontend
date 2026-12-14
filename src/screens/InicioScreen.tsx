@@ -17,8 +17,11 @@ export default function InicioScreen() {
       <Text style={styles.kicker}>CUIDAR TAMBÉM É SEPARAR</Text>
       <Text style={[styles.heroTitle, { fontSize: width < 600 ? 30 : 44 }]}>Dê um novo destino{ '\n' }aos recicláveis.</Text>
       <Text style={styles.heroBody}>Pessoas, materiais e cuidado com a cidade. Tudo começa com a organização da coleta.</Text>
-      <View style={styles.heroAction}><Button label={contexto ? 'Ver minha conta' : 'Entrar ou criar conta'}
-        onPress={() => navigation.navigate('Conta')} /></View>
+      <View style={styles.heroActions}>
+        <Button label="Consultar pontos de coleta" onPress={() => navigation.navigate('ConsultaPublica')} />
+        <Button label={contexto ? 'Ver minha conta' : 'Entrar ou criar conta'} variant="secondary"
+          onPress={() => navigation.navigate('Conta')} />
+      </View>
       <Text style={styles.heroNumber}>01 / SEPARAR PARA TRANSFORMAR</Text>
     </View>
     <View style={styles.cards}>
@@ -53,8 +56,8 @@ const styles = StyleSheet.create({
   kicker: { color: colors.primary, fontSize: 11, letterSpacing: 1.4, fontWeight: '700' },
   heroTitle: { color: colors.text, fontWeight: '700', lineHeight: undefined, letterSpacing: -1.3 },
   heroBody: { color: colors.muted, fontSize: 16, lineHeight: 25, maxWidth: 510 },
-  heroAction: { alignSelf: 'flex-start', marginTop: 4 },
-  heroNumber: { color: colors.muted, fontSize: 10, fontWeight: '600', letterSpacing: 1.3, marginTop: 24 },
+  heroActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 },
+  heroNumber: { color: colors.muted, fontSize: 10, letterSpacing: 1.3, fontWeight: '600', marginTop: 24 },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   cardColumn: { flexGrow: 1, flexBasis: 280, minWidth: 0 },
   cardNumber: { color: colors.primary, fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },

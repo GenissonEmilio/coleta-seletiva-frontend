@@ -1,4 +1,5 @@
 import type { Contexto, ErroCampo, LoginResponse, Page } from '../types/api';
+import type { PontoPublicoDetalheResponse, PontoPublicoResponse } from '../types/consultaPublica';
 import type { MaterialResponse, UnidadeMaterial } from '../types/material';
 import type { PontoRequest, PontoResponse } from '../types/ponto';
 import type { PontoMaterialRequest, PontoMaterialResponse } from '../types/pontoMaterial';
@@ -9,6 +10,14 @@ const contexto: Contexto = {
   tipo: 'ADMINISTRADOR',
   id: null,
   nome: 'Administrador de teste',
+  pontoIds: [],
+};
+
+const tokenMorador = 'token-morador-mock';
+const contextoMorador: Contexto = {
+  tipo: 'MORADOR',
+  id: 1,
+  nome: 'Moradora de teste',
   pontoIds: [],
 };
 
@@ -42,7 +51,7 @@ const materiais: MaterialResponse[] = catalogo.map(([nome, unidade], indice) => 
   unidade,
   ativo: nome !== 'Plástico antigo',
   descricao: null,
-  orientacaoPreparo: null,
+  orientacaoPreparo: nome === 'Vidro' ? 'Lave as embalagens e separe por cor.' : null,
 }));
 
 const vinculos: PontoMaterialResponse[] = [
@@ -51,6 +60,7 @@ const vinculos: PontoMaterialResponse[] = [
   })),
   criarVinculo(2, materiais[0], { observacoes: 'Somente papel limpo.', limitePorSolicitacao: 5 }),
   criarVinculo(2, materiais[2], { observacoes: null, limitePorSolicitacao: 10 }),
+  criarVinculo(3, materiais[3], { observacoes: 'Somente embalagens.', limitePorSolicitacao: 8.5 }),
 ];
 
 function criarVinculo(pontoId: number, material: MaterialResponse, request: PontoMaterialRequest): PontoMaterialResponse {
@@ -190,14 +200,75 @@ function responderVinculos(url: URL, metodo: string, body: RequestInit['body']) 
   }
 }
 
+function converterPontoPublico(ponto: PontoResponse): PontoPublicoResponse {
+  const { id, nome, logradouro, numero, semNumero, bairro, municipio, uf, cep, complemento,
+    contato, horarios, recolhimentoDomiciliar } = ponto;
+
+  return { id, nome, logradouro, numero, semNumero, bairro, municipio, uf, cep, complemento,
+    contato, horarios, recolhimentoDomiciliar };
+}
+
+function paginaPublica<T>(dados: T[], url: URL) {
+  const { number, ...pagina } = paginar(dados, url);
+  return json({ ...pagina, page: number });
+}
+
+function responderConsultaPublica(url: URL) {
+  const ativos = materiais.filter((material) => material.ativo);
+  if (url.pathname === '/api/v1/publico/materiais') {
+    return paginaPublica(ativos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), url);
+  }
+
+  const idsAtivos = new Set(ativos.map((material) => material.id));
+  if (url.pathname === '/api/v1/publico/pontos') {
+    const nome = url.searchParams.get('nome')?.trim().toLowerCase();
+    const municipio = url.searchParams.get('municipio')?.trim().toLowerCase();
+    const bairro = url.searchParams.get('bairro')?.trim().toLowerCase();
+    const materialId = url.searchParams.get('materialId');
+    const pontosComMaterial = materialId === null ? null : new Set(vinculos
+      .filter((vinculo) => vinculo.materialId === Number(materialId) && idsAtivos.has(vinculo.materialId))
+      .map((vinculo) => vinculo.pontoId));
+
+    const resultados = pontos.filter((ponto) => ponto.ativo
+      && (!nome || ponto.nome.toLowerCase().includes(nome))
+      && (!municipio || ponto.municipio.toLowerCase() === municipio)
+      && (!bairro || ponto.bairro.toLowerCase() === bairro)
+      && (pontosComMaterial === null || pontosComMaterial.has(ponto.id)))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.id - b.id)
+      .map(converterPontoPublico);
+
+    return paginaPublica(resultados, url);
+  }
+
+  const rota = url.pathname.match(/^\/api\/v1\/publico\/pontos\/(\d+)$/);
+  if (!rota) return;
+  const ponto = pontos.find((item) => item.id === Number(rota[1]) && item.ativo);
+  if (!ponto) {
+    return json({ codigo: 'REGISTRO_NAO_ENCONTRADO', mensagem: 'Ponto de coleta não encontrado.' }, 404);
+  }
+
+  const detalhe: PontoPublicoDetalheResponse = {
+    ponto: converterPontoPublico(ponto),
+    materiais: vinculos.filter((vinculo) => vinculo.pontoId === ponto.id && idsAtivos.has(vinculo.materialId))
+      .sort((a, b) => a.nomeMaterial.localeCompare(b.nomeMaterial, 'pt-BR')),
+  };
+  return json(detalhe);
+}
+
 export const fetchMock: typeof fetch = async (input, init) => {
   const url = new URL(String(input));
   const metodo = init?.method ?? 'GET';
 
+  if (metodo === 'GET' && url.pathname.startsWith('/api/v1/publico/')) {
+    const respostaPublica = responderConsultaPublica(url);
+    if (respostaPublica) return respostaPublica;
+  }
+
   if (metodo === 'POST' && url.pathname === '/api/v1/auth/login') {
     const { email, senha } = JSON.parse(String(init?.body ?? '{}'));
+    const morador = email === 'morador@example.org';
 
-    if (email !== 'admin@example.org' || senha !== 'MockPontos123') {
+    if ((!morador && email !== 'admin@example.org') || senha !== 'MockPontos123') {
       return json({
         codigo: 'CREDENCIAIS_INVALIDAS',
         mensagem: 'E-mail ou senha inválidos.',
@@ -205,16 +276,20 @@ export const fetchMock: typeof fetch = async (input, init) => {
     }
 
     const sessao: LoginResponse = {
-      token,
+      token: morador ? tokenMorador : token,
       tipo: 'Bearer',
       expiraEm: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      contexto,
+      contexto: morador ? contextoMorador : contexto,
     };
 
     return json(sessao);
   }
 
   const autorizacao = new Headers(init?.headers).get('Authorization');
+  if (autorizacao === `Bearer ${tokenMorador}`) {
+    if (metodo === 'GET' && url.pathname === '/api/v1/contexto') return json(contextoMorador);
+    return json({ codigo: 'ACESSO_NEGADO', mensagem: 'Seu perfil não permite esta operação.' }, 403);
+  }
   if (autorizacao !== `Bearer ${token}`) {
     return json({
       codigo: 'NAO_AUTENTICADO',

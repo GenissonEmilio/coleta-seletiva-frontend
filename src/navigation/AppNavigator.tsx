@@ -5,6 +5,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../context/SessionContext';
 import InicioScreen from '../screens/InicioScreen';
+import ConsultaPublicaScreen from '../screens/ConsultaPublicaScreen';
+import NovaSolicitacaoScreen from '../screens/NovaSolicitacaoScreen';
 import ContaScreen from '../screens/ContaScreen';
 import MateriaisScreen from '../screens/MateriaisScreen';
 import MoradoresScreen from '../screens/MoradoresScreen';
@@ -14,6 +16,8 @@ import { colors } from '../theme';
 
 export type RootTabs = {
   Inicio: undefined;
+  ConsultaPublica: undefined;
+  NovaSolicitacao: { pontoId: number };
   Materiais: undefined;
   Pontos: undefined;
   Operadores: undefined;
@@ -25,6 +29,8 @@ const Tabs = createBottomTabNavigator<RootTabs>();
 
 const labels = {
   Inicio: 'Início',
+  ConsultaPublica: 'Consulta pública',
+  NovaSolicitacao: 'Nova solicitação',
   Materiais: 'Materiais',
   Pontos: 'Pontos',
   Operadores: 'Operadores',
@@ -34,6 +40,8 @@ const labels = {
 
 const icons = {
   Inicio: '⌂',
+  ConsultaPublica: '⌕',
+  NovaSolicitacao: '+',
   Materiais: '♻',
   Pontos: '⌖',
   Operadores: '♙',
@@ -66,6 +74,8 @@ export default function AppNavigator() {
         config: {
           screens: {
             Inicio: '',
+            ConsultaPublica: 'consulta',
+            NovaSolicitacao: { path: 'solicitar/:pontoId', parse: { pontoId: Number } },
             Materiais: 'materiais',
             Pontos: 'pontos',
             Operadores: 'operadores',
@@ -107,6 +117,13 @@ export default function AppNavigator() {
         })}
       >
         <Tabs.Screen name="Inicio" component={InicioScreen} />
+        <Tabs.Screen name="ConsultaPublica" component={ConsultaPublicaScreen}
+          options={{ tabBarItemStyle: { display: 'none' }, tabBarButton: () => null }} />
+
+        {contexto?.tipo === 'MORADOR' ? (
+          <Tabs.Screen name="NovaSolicitacao" component={NovaSolicitacaoScreen}
+            options={{ tabBarItemStyle: { display: 'none' }, tabBarButton: () => null }} />
+        ) : null}
 
         {contexto?.tipo === 'ADMINISTRADOR' ? (
           <Tabs.Screen name="Materiais" component={MateriaisScreen} />
