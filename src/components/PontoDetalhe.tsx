@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button, Card } from './ui';
+import PontoMateriais from './PontoMateriais';
 import { colors } from '../theme';
 import type { PontoResponse } from '../types/ponto';
 
@@ -12,6 +14,12 @@ interface Props {
 }
 
 export default function PontoDetalhe({ ponto, enviando, onEdit, onToggle, onClose }: Props) {
+  const [mostrarMateriais, setMostrarMateriais] = useState(false);
+
+  if (mostrarMateriais) {
+    return <PontoMateriais pontoId={ponto.id} nomePonto={ponto.nome} onClose={() => setMostrarMateriais(false)} />;
+  }
+
   return (
     <Card>
       <View style={styles.cabecalho}>
@@ -46,7 +54,8 @@ export default function PontoDetalhe({ ponto, enviando, onEdit, onToggle, onClos
         <Text style={styles.texto}>{ponto.recolhimentoDomiciliar ? 'Sim' : 'Não'}</Text>
       </View>
       <View style={styles.cabecalho}>
-        <Button label="Editar" onPress={onEdit} disabled={enviando} />
+        <Button label="Materiais aceitos" onPress={() => setMostrarMateriais(true)} disabled={enviando} />
+        <Button label="Editar" variant="secondary" onPress={onEdit} disabled={enviando} />
         <Button
           label={ponto.ativo ? 'Inativar' : 'Reativar'}
           variant={ponto.ativo ? 'danger' : 'secondary'}

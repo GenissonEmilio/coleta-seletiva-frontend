@@ -1,5 +1,7 @@
 import type { Contexto, ErroCampo, LoginResponse, Page } from '../types/api';
+import type { MaterialResponse, UnidadeMaterial } from '../types/material';
 import type { PontoRequest, PontoResponse } from '../types/ponto';
+import type { PontoMaterialRequest, PontoMaterialResponse } from '../types/pontoMaterial';
 
 const token = 'token-admin-mock';
 
@@ -26,6 +28,54 @@ const pontos: PontoResponse[] = Array.from({ length: 18 }, (_, indice) => ({
   recolhimentoDomiciliar: indice % 2 === 0,
   ativo: indice % 3 !== 0,
 }));
+
+const catalogo = [
+  ['Papel', 'KG'], ['Óleo vegetal', 'LITRO'], ['Latas', 'UNIDADE'],
+  ['Vidro', 'KG'], ['Papelão', 'KG'], ['PET', 'KG'], ['Alumínio', 'KG'],
+  ['Pilhas', 'UNIDADE'], ['Livros', 'UNIDADE'], ['Tecidos', 'KG'],
+  ['Garrafas', 'UNIDADE'], ['Embalagens', 'UNIDADE'], ['Plástico antigo', 'KG'],
+] as const;
+
+const materiais: MaterialResponse[] = catalogo.map(([nome, unidade], indice) => ({
+  id: indice + 1,
+  nome,
+  unidade,
+  ativo: nome !== 'Plástico antigo',
+  descricao: null,
+  orientacaoPreparo: null,
+}));
+
+const vinculos: PontoMaterialResponse[] = [
+  ...materiais.slice(0, 11).map((material) => criarVinculo(1, material, {
+    observacoes: null, limitePorSolicitacao: null,
+  })),
+  criarVinculo(2, materiais[0], { observacoes: 'Somente papel limpo.', limitePorSolicitacao: 5 }),
+  criarVinculo(2, materiais[2], { observacoes: null, limitePorSolicitacao: 10 }),
+];
+
+function criarVinculo(pontoId: number, material: MaterialResponse, request: PontoMaterialRequest): PontoMaterialResponse {
+  return {
+    ...request,
+    pontoId,
+    materialId: material.id,
+    nomeMaterial: material.nome,
+    unidade: material.unidade,
+    orientacaoPreparo: material.orientacaoPreparo,
+  };
+}
+
+function paginar<T>(dados: T[], url: URL): Page<T> {
+  const number = Number(url.searchParams.get('page') ?? 0);
+  const size = Number(url.searchParams.get('size') ?? 20);
+  const inicio = number * size;
+  return {
+    content: dados.slice(inicio, inicio + size),
+    number,
+    size,
+    totalElements: dados.length,
+    totalPages: Math.ceil(dados.length / size),
+  };
+}
 
 function json(dados: unknown, status = 200) {
   return new Response(JSON.stringify(dados), {
@@ -60,6 +110,84 @@ function validarPonto(ponto: PontoRequest): ErroCampo[] {
   }
 
   return erros;
+}
+
+function validarLimite(limite: number | null, unidade: UnidadeMaterial) {
+  if (limite === null) return '';
+  if (!Number.isFinite(limite) || limite <= 0) return 'deve ser maior que zero';
+  if (unidade === 'UNIDADE' && !Number.isInteger(limite)) return 'deve ser inteira para UNIDADE';
+  if (limite >= 1e9 || Number(limite.toFixed(3)) !== limite) {
+    return 'deve ter no máximo 9 dígitos inteiros e 3 casas decimais';
+  }
+  return '';
+}
+
+function responderVinculos(url: URL, metodo: string, body: RequestInit['body']) {
+  const rota = url.pathname.match(/^\/api\/v1\/pontos\/(\d+)\/materiais(?:\/(\d+))?$/);
+  if (!rota) return;
+
+  const pontoId = Number(rota[1]);
+  if (!pontos.some((ponto) => ponto.id === pontoId)) {
+    return json({ codigo: 'REGISTRO_NAO_ENCONTRADO', mensagem: 'Ponto não encontrado.' }, 404);
+  }
+
+  if (metodo === 'GET' && !rota[2]) {
+    const aceitos = vinculos.filter((vinculo) => vinculo.pontoId === pontoId)
+      .sort((a, b) => a.nomeMaterial.localeCompare(b.nomeMaterial, 'pt-BR'));
+    return json(paginar(aceitos, url));
+  }
+
+  const materialId = Number(rota[2]);
+  const indice = vinculos.findIndex((item) => item.pontoId === pontoId && item.materialId === materialId);
+
+  if (metodo === 'PUT' && rota[2]) {
+    const material = materiais.find((item) => item.id === materialId);
+    if (!material) return json({ codigo: 'REGISTRO_NAO_ENCONTRADO', mensagem: 'Material não encontrado.' }, 404);
+
+    const corpo = JSON.parse(String(body ?? '{}')) as Partial<PontoMaterialRequest>;
+    const request = {
+      observacoes: corpo.observacoes ?? null,
+      limitePorSolicitacao: corpo.limitePorSolicitacao ?? null,
+    };
+    const erro = validarLimite(request.limitePorSolicitacao, material.unidade);
+    if (erro) {
+      return json({
+        codigo: 'ENTRADA_INVALIDA',
+        mensagem: 'Revise os campos informados.',
+        errosCampos: [{ campo: 'limitePorSolicitacao', mensagem: erro }],
+      }, 400);
+    }
+    if (indice === -1 && !material.ativo) {
+      return json({
+        codigo: 'MATERIAL_INCOMPATIVEL',
+        mensagem: 'Material inativo não pode ser vinculado a um ponto.',
+      }, 409);
+    }
+
+    const salvo = criarVinculo(pontoId, material, request);
+    if (indice === -1) {
+      vinculos.push(salvo);
+      return json(salvo, 201);
+    }
+
+    vinculos[indice] = salvo;
+    return json(salvo);
+  }
+
+  if (metodo === 'DELETE' && rota[2]) {
+    if (indice === -1) {
+      return json({ codigo: 'REGISTRO_NAO_ENCONTRADO', mensagem: 'Vínculo não encontrado.' }, 404);
+    }
+    if (pontoId === 2 && materialId === 1) {
+      return json({
+        codigo: 'PONTO_COM_SOLICITACOES_ABERTAS',
+        mensagem: 'Solicitações abertas afetadas por esta alteração: 1.',
+      }, 409);
+    }
+
+    vinculos.splice(indice, 1);
+    return new Response(null, { status: 204 });
+  }
 }
 
 export const fetchMock: typeof fetch = async (input, init) => {
@@ -98,24 +226,20 @@ export const fetchMock: typeof fetch = async (input, init) => {
     return json(contexto);
   }
 
+  if (metodo === 'GET' && url.pathname === '/api/v1/materiais') {
+    const ativo = url.searchParams.get('ativo');
+    const filtrados = materiais.filter((material) => ativo === null || String(material.ativo) === ativo)
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    return json(paginar(filtrados, url));
+  }
+
+  const respostaVinculo = responderVinculos(url, metodo, init?.body);
+  if (respostaVinculo) return respostaVinculo;
+
   if (metodo === 'GET' && url.pathname === '/api/v1/pontos') {
     const ativo = url.searchParams.get('ativo');
-    const pagina = Number(url.searchParams.get('page') ?? 0);
-    const tamanho = Number(url.searchParams.get('size') ?? 20);
-    const filtrados = pontos.filter(
-      (ponto) => ativo === null || String(ponto.ativo) === ativo,
-    );
-    const inicio = pagina * tamanho;
-
-    const resultado: Page<PontoResponse> = {
-      content: filtrados.slice(inicio, inicio + tamanho),
-      number: pagina,
-      size: tamanho,
-      totalElements: filtrados.length,
-      totalPages: Math.ceil(filtrados.length / tamanho),
-    };
-
-    return json(resultado);
+    const filtrados = pontos.filter((ponto) => ativo === null || String(ponto.ativo) === ativo);
+    return json(paginar(filtrados, url));
   }
 
   const rotaPonto = url.pathname.match(/^\/api\/v1\/pontos\/(\d+)(\/situacao)?$/);
