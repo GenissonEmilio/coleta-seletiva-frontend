@@ -107,16 +107,28 @@ API e export web. Testa 360 px e 1366 px com um worker, sem usar o `.env` ou
 banco de desenvolvimento do backend, e encerra seus próprios processos.
 As portas 8080 e 8081 precisam estar livres; `--api-port` e `--web-port` alteram
 as portas. `--usar-builds-existentes` exige que API e export web já correspondam
-ao código e às URLs atuais. `--evidencias` salva capturas em `docs/evidencias/imagens`.
+ao código e às URLs atuais. `--evidencias` salva capturas em `docs/evidencias/imagens`
+(`--evidencias aceite` grava só as do roteiro de aceite).
+
+`--reiniciar-api` roda a suíte em duas fases e reinicia a API, com o mesmo banco, entre
+elas: é o cenário 8 do aceite (persistência e indicadores depois do reinício).
+Exporte o web com `EXPO_PUBLIC_API_URL` apontando para a API do roteiro antes de usar
+`--usar-builds-existentes`. O passo a passo, os resultados e as capturas dos oito
+cenários estão em [FE-17](docs/evidencias/FE-17.md).
 
 Para executar `npm run test:e2e` diretamente, configure `E2E_API_URL`,
 `E2E_WEB_URL`, `E2E_ADMIN_EMAIL` e `E2E_PASSWORD` para um ambiente reservado aos
 testes: os cenários criam cadastros. O canal do navegador pode ser alterado em
-`E2E_BROWSER_CHANNEL` (padrão `chrome`).
+`E2E_BROWSER_CHANNEL` (padrão `chrome`). `e2e/fluxos.spec.ts` cobre os módulos e
+`e2e/aceite.spec.ts` é o roteiro executável dos oito cenários de aceite; `e2e/apoio.ts`
+reúne os auxiliares (a navegação entende o menu do celular).
 
 Neste notebook, use o limitador de recursos local para builds/testes pesados,
 com no máximo dois workers e reserva de 3 GiB para o desktop. Não contorne
-recusas do limitador. Evidências: [FE-01 a FE-06](docs/evidencias/FE-01-a-FE-06.md).
+recusas do limitador. Evidências: [FE-01 a FE-06](docs/evidencias/FE-01-a-FE-06.md),
+[FE-07 a FE-12](docs/evidencias/FE-07-a-FE-12.md), [FE-13](docs/evidencias/FE-13.md),
+[FE-14](docs/evidencias/FE-14.md), [FE-15](docs/evidencias/FE-15.md),
+[FE-16](docs/evidencias/FE-16.md) e [FE-17 (aceite)](docs/evidencias/FE-17.md).
 
 ## Referências
 
