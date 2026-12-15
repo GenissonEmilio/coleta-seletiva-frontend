@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import {
-  Button, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, Screen,
+  Button, ButtonRow, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, PaginationSummary, Screen,
 } from '../components/ui';
 import { useSession } from '../context/SessionContext';
 import { enderecosService } from '../services/enderecos';
@@ -96,18 +96,18 @@ function MoradorForm({ morador, onSave, onCancel }: {
       <Text accessibilityRole="header" style={styles.heading}>
         {morador ? 'Editar dados do morador' : 'Cadastrar morador'}
       </Text>
-      <Field label="Nome" required value={nome} onChangeText={setNome}
+      <Field label="Nome" placeholder="Ex.: Maria da Silva" required value={nome} onChangeText={setNome}
         maxLength={120} editable={!saving} error={errors.nome} />
-      <Field label="E-mail" required value={email} onChangeText={setEmail}
+      <Field label="E-mail" placeholder="nome@exemplo.com" required value={email} onChangeText={setEmail}
         maxLength={160} editable={!saving} error={errors.email}
         keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
-      <Field label="Telefone" value={telefone} onChangeText={setTelefone}
+      <Field label="Telefone" placeholder="(79) 99999-9999" value={telefone} onChangeText={setTelefone}
         maxLength={20} editable={!saving} error={errors.telefone} keyboardType="phone-pad" />
       {error && <Notice tone="error" message={error.message} />}
-      <View style={styles.actions}>
+      <ButtonRow>
         <Button label={morador ? 'Salvar alterações' : 'Cadastrar'} onPress={submit} loading={saving} />
         <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={saving} />
-      </View>
+      </ButtonRow>
     </Card>
   );
 }
@@ -167,7 +167,7 @@ function EnderecoForm({ moradorId, endereco, onSave, onCancel }: {
       <Text accessibilityRole="header" style={styles.heading}>
         {endereco ? 'Editar endereço' : 'Cadastrar endereço'}
       </Text>
-      <Field label="Logradouro" required value={draft.logradouro} maxLength={150}
+      <Field label="Logradouro" placeholder="Ex.: Rua das Flores" required value={draft.logradouro} maxLength={150}
         onChangeText={(value) => setField('logradouro', value)} editable={!saving} error={errors.logradouro} />
       <View style={styles.switchRow}>
         <Text style={styles.body}>Sem número</Text>
@@ -177,36 +177,36 @@ function EnderecoForm({ moradorId, endereco, onSave, onCancel }: {
       {errors.semNumero && <Notice tone="error" message={errors.semNumero} />}
       {draft.semNumero && errors.numero && <Notice tone="error" message={errors.numero} />}
       {!draft.semNumero && (
-        <Field label="Número" required value={draft.numero ?? ''} maxLength={10}
+        <Field label="Número" placeholder="Ex.: 120" required value={draft.numero ?? ''} maxLength={10}
           onChangeText={(value) => setField('numero', value)} editable={!saving} error={errors.numero} />
       )}
       <View style={styles.columns}>
         <View style={styles.column}>
-          <Field label="Bairro" required value={draft.bairro} maxLength={80}
+          <Field label="Bairro" placeholder="Ex.: Centro" required value={draft.bairro} maxLength={80}
             onChangeText={(value) => setField('bairro', value)} editable={!saving} error={errors.bairro} />
         </View>
         <View style={styles.column}>
-          <Field label="Município" required value={draft.municipio} maxLength={80}
+          <Field label="Município" placeholder="Ex.: Aracaju" required value={draft.municipio} maxLength={80}
             onChangeText={(value) => setField('municipio', value)} editable={!saving} error={errors.municipio} />
         </View>
       </View>
       <View style={styles.columns}>
         <View style={styles.column}>
-          <Field label="UF" required value={draft.uf} maxLength={2} autoCapitalize="characters"
+          <Field label="UF" placeholder="SE" required value={draft.uf} maxLength={2} autoCapitalize="characters"
             onChangeText={(value) => setField('uf', value)} editable={!saving} error={errors.uf} />
         </View>
         <View style={styles.column}>
-          <Field label="CEP" required value={draft.cep} maxLength={9} keyboardType="number-pad"
+          <Field label="CEP" placeholder="00000-000" required value={draft.cep} maxLength={9} keyboardType="number-pad"
             onChangeText={(value) => setField('cep', value)} editable={!saving} error={errors.cep} />
         </View>
       </View>
-      <Field label="Complemento" value={draft.complemento ?? ''} maxLength={80}
+      <Field label="Complemento" placeholder="Ex.: Apto 101, bloco B" value={draft.complemento ?? ''} maxLength={80}
         onChangeText={(value) => setField('complemento', value)} editable={!saving} error={errors.complemento} />
       {error && <Notice tone="error" message={error.message} />}
-      <View style={styles.actions}>
+      <ButtonRow>
         <Button label={endereco ? 'Salvar alterações' : 'Cadastrar endereço'} loading={saving} onPress={submit} />
         <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={saving} />
-      </View>
+      </ButtonRow>
     </Card>
   );
 }
@@ -279,6 +279,11 @@ function Enderecos({ moradorId }: { moradorId: number }) {
       {current?.error && (
         <Notice tone="error" message={current.error} onRetry={() => setRevision((previous) => previous + 1)} />
       )}
+      {pageInfo ? (
+        <PaginationSummary page={page} size={size} totalPages={pageInfo.totalPages}
+          totalElements={pageInfo.totalElements} loading={!data}
+          onPageChange={setPage} onSizeChange={(value) => { setSize(value); setPage(0); }} />
+      ) : null}
       {data && enderecos.length === 0 && <EmptyState title="Nenhum endereço nesta página" />}
       {enderecos.map((endereco) => {
         const selected = canSelect && enderecoSelecionado?.moradorId === moradorId
@@ -292,13 +297,13 @@ function Enderecos({ moradorId }: { moradorId: number }) {
             </Text>
             {!endereco.ativo && <Text style={styles.muted}>Endereço inativo</Text>}
             {!editing && (
-              <View style={styles.actions}>
+              <ButtonRow>
                 <Button label="Editar" variant="secondary" accessibilityLabel={`Editar ${enderecoResumo(endereco)}`}
                   onPress={() => { setFeedback(null); setEditing(endereco); }} />
                 {canSelect && endereco.ativo && !selected && (
                   <Button label="Selecionar endereço" onPress={() => select(endereco)} />
                 )}
-              </View>
+              </ButtonRow>
             )}
             {selected && <Text style={styles.active}>Selecionado</Text>}
           </Card>
@@ -345,14 +350,14 @@ function MoradorDetails({ morador, admin }: { morador: MoradorResponse; admin: b
         <Text style={styles.body}>{profile.email}</Text>
         {profile.telefone && <Text style={styles.body}>{profile.telefone}</Text>}
         {!editing && (
-          <View style={styles.actions}>
+          <ButtonRow>
             <Button label="Editar dados" variant="secondary" disabled={saving}
               onPress={() => { setFeedback(null); setEditing(true); }} />
             {admin && (
               <Button label={situacao} variant={profile.ativo ? 'danger' : 'secondary'} loading={saving}
                 onPress={() => { setFeedback(null); setConfirm(true); }} />
             )}
-          </View>
+          </ButtonRow>
         )}
       </Card>
       {editing && (
@@ -453,14 +458,14 @@ export default function MoradoresScreen() {
           <>
             <Card style={styles.stack}>
               <Text accessibilityRole="header" style={styles.heading}>Consultar cadastro</Text>
-              <Field label="ID do morador" required value={search} onChangeText={(value) => {
+              <Field label="ID do morador" placeholder="Ex.: 12" required value={search} onChangeText={(value) => {
                 setSearch(value);
                 setSearchError(undefined);
               }} keyboardType="number-pad" returnKeyType="search" onSubmitEditing={submitSearch}
                 error={searchError} />
-              <View style={styles.actions}>
+              <ButtonRow>
                 <Button label="Buscar morador" onPress={submitSearch} />
-              </View>
+              </ButtonRow>
             </Card>
             {lookup && <MoradorLookup key={`${lookup.id}-${lookup.version}`} id={lookup.id} admin />}
           </>
@@ -478,7 +483,6 @@ const styles = StyleSheet.create({
   active: { color: colors.success, fontSize: 14, fontWeight: '700' },
   addressTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
   flexText: { flexShrink: 1 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sectionHeader: {
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8,
   },

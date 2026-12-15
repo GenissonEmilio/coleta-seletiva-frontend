@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, Screen, Select } from '../components/ui';
+import { Button, ButtonRow, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, PaginationSummary, Screen, Select } from '../components/ui';
 import { asApiError, fieldErrors } from '../services/http';
 import { materiaisService } from '../services/materiais';
 import { colors } from '../theme';
@@ -221,7 +221,7 @@ export default function MateriaisScreen() {
                 <ActivityIndicator color={colors.primary} />
                 <Text style={styles.secundario}>Consultando material…</Text>
               </View>
-              <View style={styles.acoes}><Button label="Fechar" variant="ghost" onPress={fechar} /></View>
+              <ButtonRow><Button label="Fechar" variant="ghost" onPress={fechar} /></ButtonRow>
             </>
           ) : null}
 
@@ -232,7 +232,7 @@ export default function MateriaisScreen() {
                 message={painel.mensagem}
                 onRetry={() => abrirPainel({ tipo: 'consultando', id: painel.id, editar: painel.editar })}
               />
-              <View style={styles.acoes}><Button label="Fechar" variant="ghost" onPress={fechar} /></View>
+              <ButtonRow><Button label="Fechar" variant="ghost" onPress={fechar} /></ButtonRow>
             </>
           ) : null}
 
@@ -241,6 +241,7 @@ export default function MateriaisScreen() {
               <Text accessibilityRole="header" style={styles.titulo}>{painel.tipo === 'novo' ? 'Novo material' : 'Editar material'}</Text>
               <Field
                 label="Nome"
+                placeholder="Ex.: Garrafa PET"
                 required
                 maxLength={80}
                 value={formulario.nome}
@@ -261,6 +262,7 @@ export default function MateriaisScreen() {
               />
               <Field
                 label="Descrição"
+                placeholder="Ex.: Garrafas e embalagens de plástico"
                 value={formulario.descricao}
                 onChangeText={(valor) => alterarCampo('descricao', valor)}
                 editable={!enviando}
@@ -269,16 +271,17 @@ export default function MateriaisScreen() {
               />
               <Field
                 label="Orientação de preparo"
+                placeholder="Ex.: Lave, seque e amasse antes de entregar"
                 value={formulario.orientacaoPreparo}
                 onChangeText={(valor) => alterarCampo('orientacaoPreparo', valor)}
                 editable={!enviando}
                 error={erros.orientacaoPreparo}
                 multiline
               />
-              <View style={styles.acoes}>
+              <ButtonRow>
                 <Button label="Salvar material" onPress={salvar} loading={enviando} disabled={enviando} />
                 <Button label="Cancelar" variant="ghost" disabled={enviando} onPress={fechar} />
-              </View>
+              </ButtonRow>
             </>
           ) : null}
 
@@ -294,7 +297,7 @@ export default function MateriaisScreen() {
               <Text style={styles.conteudo}>{material.descricao || 'Sem descrição.'}</Text>
               <Text style={styles.rotulo}>Orientação de preparo</Text>
               <Text style={styles.conteudo}>{material.orientacaoPreparo || 'Sem orientação de preparo.'}</Text>
-              <View style={styles.acoes}>
+              <ButtonRow>
                 <Button label="Editar" onPress={() => abrirPainel(painelEdicao(material))} disabled={enviando} />
                 <Button
                   label={material.ativo ? 'Inativar' : 'Reativar'}
@@ -303,7 +306,7 @@ export default function MateriaisScreen() {
                   disabled={enviando}
                 />
                 <Button label="Fechar" variant="ghost" onPress={fechar} disabled={enviando} />
-              </View>
+              </ButtonRow>
             </>
           ) : null}
         </Card>
@@ -323,6 +326,26 @@ export default function MateriaisScreen() {
               setCarregandoLista(true);
             }}
           />
+          {lista && !erroLista ? (
+            <PaginationSummary
+              page={lista.number}
+              size={lista.size}
+              totalPages={lista.totalPages}
+              totalElements={lista.totalElements}
+              loading={carregandoLista}
+              onPageChange={(novaPagina) => {
+                if (novaPagina === pagina) return;
+                setPagina(novaPagina);
+                setCarregandoLista(true);
+              }}
+              onSizeChange={(novoTamanho) => {
+                if (novoTamanho === tamanho) return;
+                setTamanho(novoTamanho);
+                setPagina(0);
+                setCarregandoLista(true);
+              }}
+            />
+          ) : null}
           {carregandoLista ? (
             <View style={styles.carregamento} accessibilityLiveRegion="polite">
               <ActivityIndicator color={colors.primary} />
@@ -339,7 +362,7 @@ export default function MateriaisScreen() {
                     <Text style={[styles.situacao, item.ativo ? styles.ativo : styles.inativo]}>{item.ativo ? 'Ativo' : 'Inativo'}</Text>
                   </View>
                   <Text style={styles.secundario}>{unidadeLegivel(item.unidade)}</Text>
-                  <View style={styles.acoes}>
+                  <ButtonRow>
                     <Button
                       label="Detalhes"
                       accessibilityLabel={`Detalhes de ${item.nome}`}
@@ -354,7 +377,7 @@ export default function MateriaisScreen() {
                       onPress={() => abrirPainel({ tipo: 'consultando', id: item.id, editar: true })}
                       disabled={enviando}
                     />
-                  </View>
+                  </ButtonRow>
                 </View>
               ))}
             </View>
@@ -458,11 +481,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingVertical: 12,
-  },
-  acoes: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
   },
   item: {
     borderTopColor: colors.border,

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import {
-  Button, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, Screen, Select,
+  Button, ButtonRow, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, PaginationSummary, Screen, Select,
 } from '../components/ui';
 import { useSession } from '../context/SessionContext';
 import { asApiError, fieldErrors } from '../services/http';
@@ -170,9 +170,9 @@ function AdministracaoOperadores({ onForbidden }: { onForbidden: (mensagem: stri
         <Card>
           {erro ? <Notice tone="error" message={erro} onRetry={() => abrir({ ...painel })} />
             : <ActivityIndicator color={colors.primary} accessibilityLabel="Consultando operador" />}
-          <View style={styles.acoes}>
+          <ButtonRow>
             <Button label="Voltar à lista" variant="ghost" onPress={() => abrir({ tipo: 'lista' })} />
-          </View>
+          </ButtonRow>
         </Card>
       </Screen>
     );
@@ -184,12 +184,12 @@ function AdministracaoOperadores({ onForbidden }: { onForbidden: (mensagem: stri
       <Screen key="form" title={operador ? 'Editar operador' : 'Novo operador'}>
         <Card>
           {erro && !erros.email ? <Notice tone="error" message={erro} /> : null}
-          <Field label="Nome" required maxLength={120} value={draft.nome} error={erros.nome}
+          <Field label="Nome" placeholder="Ex.: João Souza" required maxLength={120} value={draft.nome} error={erros.nome}
             editable={!enviando} onChangeText={(valor) => alterarCampo('nome', valor)} />
-          <Field label="E-mail" required maxLength={160} value={draft.email} error={erros.email}
+          <Field label="E-mail" placeholder="nome@exemplo.com" required maxLength={160} value={draft.email} error={erros.email}
             keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
             editable={!enviando} onChangeText={(valor) => alterarCampo('email', valor)} />
-          <View style={styles.acoes}>
+          <ButtonRow>
             <Button label="Salvar operador" loading={enviando} onPress={() => {
               const request = { nome: draft.nome.trim(), email: draft.email.trim() };
               if (operador) {
@@ -200,7 +200,7 @@ function AdministracaoOperadores({ onForbidden }: { onForbidden: (mensagem: stri
             }} />
             <Button label="Cancelar" variant="ghost" disabled={enviando}
               onPress={() => abrir(operador ? { tipo: 'detalhe', operador } : { tipo: 'lista' })} />
-          </View>
+          </ButtonRow>
         </Card>
       </Screen>
     );
@@ -229,21 +229,21 @@ function AdministracaoOperadores({ onForbidden }: { onForbidden: (mensagem: stri
         <Card>
           <Text accessibilityRole="header" style={styles.titulo}>{operador.nome}</Text>
           <Text style={styles.texto}>{operador.email} · {operador.ativo ? 'Ativo' : 'Inativo'}</Text>
-          <View style={styles.acoes}>
+          <ButtonRow>
             <Button label="Editar operador" disabled={enviando} onPress={() => abrir({ tipo: 'editar', operador })} />
             <Button label="Vincular ponto" variant="secondary" disabled={enviando}
               onPress={() => abrir({ tipo: 'vincular', operador })} />
             <Button label="Voltar à lista" variant="ghost" disabled={enviando}
               onPress={() => abrir({ tipo: 'lista' })} />
-          </View>
+          </ButtonRow>
           <Text accessibilityRole="header" style={styles.titulo}>Pontos vinculados</Text>
           {operador.pontos.length ? operador.pontos.map((ponto) => (
             <View key={ponto.id} style={styles.linha}>
               <Text style={styles.titulo}>{ponto.nome}</Text>
-              <View style={styles.acoes}>
+              <ButtonRow>
                 <Button label="Remover" accessibilityLabel={`Remover vínculo de ${ponto.nome}`}
                   variant="danger" disabled={enviando} onPress={() => setRemocao(ponto)} />
-              </View>
+              </ButtonRow>
             </View>
           )) : <EmptyState title="Nenhum ponto vinculado" />}
         </Card>
@@ -272,6 +272,11 @@ function AdministracaoOperadores({ onForbidden }: { onForbidden: (mensagem: stri
     <Screen key="lista" title="Operadores"
       action={<Button label="Novo operador" onPress={() => abrir({ tipo: 'novo' })} />}>
       <Card>
+        {lista ? (
+          <PaginationSummary page={lista.number} size={lista.size} totalPages={lista.totalPages}
+          totalElements={lista.totalElements} loading={carregando} onPageChange={setPagina}
+          onSizeChange={(valor) => { setTamanho(valor); setPagina(0); }} />
+        ) : null}
         {carregando ? (
           <ActivityIndicator color={colors.primary} accessibilityLabel="Carregando operadores" />
         ) : erroLista ? (
@@ -285,10 +290,10 @@ function AdministracaoOperadores({ onForbidden }: { onForbidden: (mensagem: stri
                 <Text style={styles.texto}>
                   {operador.pontos.length ? operador.pontos.map((ponto) => ponto.nome).join(' · ') : 'Sem pontos vinculados'}
                 </Text>
-                <View style={styles.acoes}>
+                <ButtonRow>
                   <Button label="Detalhes" accessibilityLabel={`Detalhes de ${operador.nome}`}
                     variant="secondary" onPress={() => abrir({ tipo: 'consulta', id: operador.id })} />
-                </View>
+                </ButtonRow>
               </View>
             ))}
           </View>
@@ -361,11 +366,11 @@ function SelecionarPonto({ operador, enviando, erro, onForbidden, onSave, onCanc
         ) : <EmptyState title="Nenhum ponto de coleta encontrado" />
       ) : <ActivityIndicator color={colors.primary} accessibilityLabel="Carregando pontos" />}
       {selecionado ? <Text style={styles.texto}>Selecionado · {selecionado.nome}</Text> : null}
-      <View style={styles.acoes}>
+      <ButtonRow>
         <Button label="Salvar vínculo" loading={enviando} disabled={!selecionado || !pontos}
           onPress={() => { if (selecionado) onSave(selecionado.id); }} />
         <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={enviando} />
-      </View>
+      </ButtonRow>
     </Card>
   );
 }
@@ -374,5 +379,4 @@ const styles = StyleSheet.create({
   titulo: { color: colors.text, fontSize: 16, fontWeight: '700' },
   texto: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   linha: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 12, gap: 8 },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
 });

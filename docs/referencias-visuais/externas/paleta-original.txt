@@ -1,0 +1,24 @@
+2. Paleta de cores
+Verde floresta
+
+#174D36
+
+Verde principal
+
+#287A50
+
+Verde suave
+
+#A5CFA7
+
+Verde claro
+
+#E8F0E5
+
+Off-white
+
+#F7F6EF
+
+Texto escuro
+
+#26352C

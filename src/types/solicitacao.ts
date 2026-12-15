@@ -22,6 +22,38 @@ export interface SolicitacaoCorrecaoRequest {
   itens: ItemSolicitacaoRequest[];
 }
 
+export interface SolicitacaoAgendamentoRequest {
+  versao: number;
+  agendadaPara: string;
+}
+
+/** Corpo comum de recusa e cancelamento. */
+export interface SolicitacaoEncerramentoRequest {
+  versao: number;
+  motivo: string;
+}
+
+/** Corpo do início do recolhimento: só a versão lida. */
+export interface SolicitacaoVersaoRequest {
+  versao: number;
+}
+
+export interface ItemConclusaoRequest {
+  materialId: number;
+  quantidadeEfetiva: number;
+}
+
+/** Conclusão: uma quantidade efetiva por material da solicitação, na unidade copiada. */
+export interface SolicitacaoConclusaoRequest {
+  versao: number;
+  itens: ItemConclusaoRequest[];
+}
+
+/** Corpo comum do reagendamento e da tentativa sem sucesso: novo horário futuro e motivo. */
+export interface SolicitacaoReagendamentoRequest extends SolicitacaoAgendamentoRequest {
+  motivo: string;
+}
+
 export interface EnderecoCopiado extends EnderecoRequest {
   enderecoId: number;
 }

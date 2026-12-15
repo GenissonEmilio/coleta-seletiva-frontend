@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, EmptyState, Field, Notice, Screen, Select } from '../components/ui';
+import { Button, ButtonRow, Card, EmptyState, Field, Notice, Screen, Select } from '../components/ui';
 import { useSession } from '../context/SessionContext';
+import { useTrilha } from '../navigation/trilha';
 import type { RootTabs } from '../navigation/AppNavigator';
 import { consultaPublicaService } from '../services/consultaPublica';
 import { enderecosService } from '../services/enderecos';
@@ -58,7 +59,8 @@ export default function NovaSolicitacaoScreen({ route, navigation }: BottomTabSc
       <Screen title="Nova solicitação">
         <Card>
           <Notice tone="error" message="Entre como morador e selecione um ponto para solicitar recolhimento." />
-          <Button label="Voltar à consulta" variant="secondary" onPress={() => navigation.navigate('ConsultaPublica')} />
+          <Button label="Voltar à consulta" variant="secondary"
+            onPress={() => navigation.navigate('ConsultaPublica', { pontoId: undefined })} />
         </Card>
       </Screen>
     );
@@ -67,7 +69,8 @@ export default function NovaSolicitacaoScreen({ route, navigation }: BottomTabSc
   return (
     <FluxoSolicitacao key={`${sessionKey}-${pontoId}`} pontoId={pontoId} moradorId={contexto.id}
       enderecoInicial={enderecoSelecionado?.moradorId === contexto.id ? enderecoSelecionado.enderecoId : undefined}
-      onClose={() => navigation.navigate('ConsultaPublica')} />
+      onVoltarAoPonto={() => navigation.navigate('ConsultaPublica', { pontoId })}
+      onVoltarABusca={() => navigation.navigate('ConsultaPublica', { pontoId: undefined })} />
   );
 }
 
@@ -75,10 +78,13 @@ interface FluxoProps {
   pontoId: number;
   moradorId: number;
   enderecoInicial?: number;
-  onClose: () => void;
+  /** Volta um passo: ao detalhe do ponto de onde a solicitação começou. */
+  onVoltarAoPonto: () => void;
+  onVoltarABusca: () => void;
 }
 
-function FluxoSolicitacao({ pontoId, moradorId, enderecoInicial, onClose }: FluxoProps) {
+function FluxoSolicitacao({ pontoId, moradorId, enderecoInicial, onVoltarAoPonto, onVoltarABusca }: FluxoProps) {
+  const [nomePonto, setNomePonto] = useState('');
   const [registro, setRegistro] = useState<SolicitacaoResponse | null>(null);
   const [corrigindo, setCorrigindo] = useState(false);
   const [sucesso, setSucesso] = useState('');
@@ -114,6 +120,17 @@ function FluxoSolicitacao({ pontoId, moradorId, enderecoInicial, onClose }: Flux
     setTentativa((atual) => atual + 1);
   }
 
+  const passoPonto = { rotulo: nomePonto || `Ponto nº ${pontoId}`, abrir: onVoltarAoPonto };
+  useTrilha([
+    { rotulo: 'Consultar pontos de coleta', abrir: onVoltarABusca },
+    passoPonto,
+    ...(registro && !corrigindo
+      ? [{ rotulo: `Protocolo ${registro.protocolo}` }]
+      : corrigindo && registro
+        ? [{ rotulo: `Protocolo ${registro.protocolo}`, abrir: () => setCorrigindo(false) }, { rotulo: 'Corrigir dados' }]
+        : [{ rotulo: 'Nova solicitação' }]),
+  ]);
+
   if (registro && !corrigindo) {
     return (
       <Screen key="detalhe" title="Solicitação">
@@ -134,18 +151,18 @@ function FluxoSolicitacao({ pontoId, moradorId, enderecoInicial, onClose }: Flux
               {item.nomeMaterial} · {quantidadeLegivel(item.quantidadeEstimada)} {unidades[item.unidade]}
             </Text>
           ))}
-          <View style={styles.acoes}>
+          <ButtonRow>
             {registro.situacao === 'SOLICITADA' ? (
               <Button label="Corrigir dados" disabled={lendo || !!erroLeitura}
                 onPress={() => { setSucesso(''); setCorrigindo(true); }} />
             ) : null}
             <Button label="Atualizar leitura" variant="secondary" disabled={lendo}
               onPress={() => setTentativa((atual) => atual + 1)} />
-            <Button label="Voltar à consulta" variant="ghost" onPress={() => {
+            <Button label="Voltar ao ponto" variant="ghost" onPress={() => {
               setRegistro(null);
-              onClose();
+              onVoltarAoPonto();
             }} />
-          </View>
+          </ButtonRow>
         </Card>
       </Screen>
     );
@@ -160,6 +177,7 @@ function FluxoSolicitacao({ pontoId, moradorId, enderecoInicial, onClose }: Flux
         enderecoInicial={enderecoInicial}
         registro={registro}
         onSaved={salvo}
+        onPontoCarregado={setNomePonto}
         onLatest={(resultado) => {
           setRegistro(resultado);
           if (resultado.situacao !== 'SOLICITADA') setCorrigindo(false);
@@ -169,7 +187,7 @@ function FluxoSolicitacao({ pontoId, moradorId, enderecoInicial, onClose }: Flux
             setCorrigindo(false);
           } else {
             setRascunho((atual) => atual + 1);
-            onClose();
+            onVoltarAoPonto();
           }
         }}
       />
@@ -180,13 +198,16 @@ function FluxoSolicitacao({ pontoId, moradorId, enderecoInicial, onClose }: Flux
 interface FormProps extends Pick<FluxoProps, 'pontoId' | 'moradorId' | 'enderecoInicial'> {
   registro: SolicitacaoResponse | null;
   onSaved: (resultado: SolicitacaoResponse) => void;
+  onPontoCarregado: (nome: string) => void;
   onLatest: (resultado: SolicitacaoResponse) => void;
   onCancel: () => void;
 }
 
 type Linha = { chave: number; materialId: number; quantidade: string };
 
-function FormularioSolicitacao({ pontoId, moradorId, enderecoInicial, registro, onSaved, onLatest, onCancel }: FormProps) {
+function FormularioSolicitacao({
+  pontoId, moradorId, enderecoInicial, registro, onSaved, onPontoCarregado, onLatest, onCancel,
+}: FormProps) {
   const [dados, setDados] = useState<{ ponto: PontoPublicoDetalheResponse; enderecos: EnderecoResponse[] } | null>(null);
   const [erroConsulta, setErroConsulta] = useState('');
   const [tentativa, setTentativa] = useState(0);
@@ -211,7 +232,9 @@ function FormularioSolicitacao({ pontoId, moradorId, enderecoInicial, registro, 
       consultaPublicaService.detalharPonto(pontoId, consulta.signal),
       carregarEnderecos(moradorId, consulta.signal),
     ]).then(([ponto, enderecos]) => {
-      if (!consulta.signal.aborted) setDados({ ponto, enderecos });
+      if (consulta.signal.aborted) return;
+      setDados({ ponto, enderecos });
+      onPontoCarregado(ponto.ponto.nome);
     }).catch((falha: unknown) => {
       if (!consulta.signal.aborted) {
         consulta.abort();
@@ -220,7 +243,7 @@ function FormularioSolicitacao({ pontoId, moradorId, enderecoInicial, registro, 
     });
 
     return () => consulta.abort();
-  }, [pontoId, moradorId, tentativa]);
+  }, [pontoId, moradorId, tentativa, onPontoCarregado]);
 
   function alterarLinha(indice: number, chave: number, campo: 'materialId' | 'quantidadeEstimada', alteracao: Partial<Linha>) {
     setLinhas((atuais) => atuais.map((linha) => linha.chave === chave ? { ...linha, ...alteracao } : linha));
@@ -350,43 +373,43 @@ function FormularioSolicitacao({ pontoId, moradorId, enderecoInicial, registro, 
             {!material && linha.materialId ? <Notice tone="error" message="O material antigo não está mais disponível neste ponto." /> : null}
             <Field
               label={`Quantidade estimada ${indice + 1}${material ? ` (${unidades[material.unidade]})` : ''}`}
-              required value={linha.quantidade} error={campos[`${prefixo}.quantidadeEstimada`]}
+              placeholder="Ex.: 2,5" required value={linha.quantidade} error={campos[`${prefixo}.quantidadeEstimada`]}
               editable={!enviando} onChangeText={(quantidade) => alterarLinha(indice, linha.chave, 'quantidadeEstimada', { quantidade })}
             />
             {material?.unidade === 'UNIDADE' ? <Text style={styles.texto}>Informe um número inteiro de peças.</Text> : null}
             {material?.limitePorSolicitacao != null ? <Text style={styles.texto}>
               Máximo de {quantidadeLegivel(material.limitePorSolicitacao)} {unidades[material.unidade]} por solicitação.
             </Text> : null}
-            <View style={styles.acoes}>
+            <ButtonRow>
               <Button label="Remover item" accessibilityLabel={`Remover item ${indice + 1}`}
                 variant="ghost" disabled={enviando || linhas.length === 1} onPress={() => {
                   setLinhas((atuais) => atuais.filter((item) => item.chave !== linha.chave));
                   setCampos({});
                 }} />
-            </View>
+            </ButtonRow>
           </View>
         );
       })}
 
-      <View style={styles.acoes}>
+      <ButtonRow>
         <Button label="Adicionar material" variant="secondary" disabled={enviando || linhas.length >= materiais.length}
           onPress={() => {
             const chave = proximaChave.current++;
             setLinhas((atuais) => [...atuais, { chave, materialId: 0, quantidade: '' }]);
             setCampos({});
           }} />
-      </View>
-      {!registro ? <Field label="Observações" multiline editable={!enviando} value={observacoes}
+      </ButtonRow>
+      {!registro ? <Field label="Observações" placeholder="Ex.: Deixar na portaria, portão azul" multiline editable={!enviando} value={observacoes}
         error={campos.observacoes} onChangeText={(valor) => {
           setObservacoes(valor);
           setCampos((atuais) => ({ ...atuais, observacoes: '' }));
           if (!conflito) setErro('');
         }} /> : null}
-      <View style={styles.acoes}>
+      <ButtonRow>
         <Button label={registro ? 'Salvar correção' : 'Enviar solicitação'} loading={enviando}
           disabled={!podeEnviar} onPress={() => void enviar()} />
         <Button label="Cancelar" variant="ghost" disabled={enviando} onPress={onCancel} />
-      </View>
+      </ButtonRow>
     </Card>
   );
 }
@@ -395,5 +418,4 @@ const styles = StyleSheet.create({
   titulo: { color: colors.text, fontSize: 19, fontWeight: '700' },
   texto: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   linha: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12, gap: 8 },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
 });

@@ -1,65 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
+import { test, expect } from '@playwright/test';
+import { api, entrar, foto, itensDoMenu, navegar, prepararAdmin, semOverflow, senha, stamp } from './apoio';
 
-const apiUrl = process.env.E2E_API_URL;
-const adminEmail = process.env.E2E_ADMIN_EMAIL;
-const senha = process.env.E2E_PASSWORD;
-const stamp = Date.now().toString(36);
-let adminToken = '';
-
-async function api(method: string, path: string, body?: unknown, token = adminToken) {
-  const response = await fetch(`${apiUrl}${path}`, { method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {}) });
-  const result = await response.json();
-  expect(response.ok, `${method} ${path}: ${JSON.stringify(result)}`).toBeTruthy();
-  return result;
-}
-
-async function entrar(page: Page, email = adminEmail!) {
-  await page.goto('/conta');
-  await page.getByLabel(/^E-mail/).fill(email);
-  await page.getByLabel(/^Senha/).fill(senha!);
-  await page.getByRole('button', { name: 'Entrar na conta', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Sair da conta', exact: true })).toBeVisible();
-}
-
-async function navegar(page: Page, label: string) {
-  await page.getByLabel(`Navegar para ${label}`, { exact: true }).click();
-}
-
-async function semOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-  expect(overflow).toBe(false);
-  const clippedLabels = await page.evaluate(() => {
-    const clipped: string[] = [];
-    for (const link of document.querySelectorAll('[aria-label^="Navegar para"]')) {
-      const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        const range = document.createRange();
-        range.selectNodeContents(walker.currentNode);
-        if (range.getBoundingClientRect().bottom > window.innerHeight + 1) {
-          clipped.push(walker.currentNode.textContent ?? '');
-        }
-      }
-    }
-    return clipped;
-  });
-  expect(clippedLabels).toEqual([]);
-}
-
-async function foto(page: Page, filename: string) {
-  await semOverflow(page);
-  if (process.env.E2E_SAVE_EVIDENCE === '1') {
-    await mkdir('docs/evidencias/imagens', { recursive: true });
-    await page.screenshot({ path: `docs/evidencias/imagens/${filename}.png`, fullPage: true });
-  }
-}
-
-test.beforeAll(async () => {
-  if (!apiUrl || !adminEmail || !senha) throw new Error('Configure E2E_API_URL, E2E_ADMIN_EMAIL e E2E_PASSWORD para uma API/banco descartáveis.');
-  adminToken = (await api('POST', '/auth/login', { email: adminEmail, senha }, '')).token;
-});
+test.beforeAll(prepararAdmin);
 
 test('acesso, criação, edição, duplicidade e inativação de material', async ({ page }, info) => {
   const nome = `Papel ${stamp}-${info.project.name}`;
@@ -106,7 +48,7 @@ test('paginação, filtro e consulta por ID de morador', async ({ page }, info) 
   await navegar(page, 'Materiais');
   await page.getByRole('radio', { name: '10', exact: true }).click();
   await page.getByRole('button', { name: 'Próxima', exact: true }).click();
-  await expect(page.getByText(/Página 2 de/)).toBeVisible();
+  await expect(page.getByText(/página 2 de/i)).toBeVisible();
   const filteredResponse = page.waitForResponse(response => response.url().includes('/materiais?')
     && new URL(response.url()).searchParams.get('ativo') === 'false');
   await page.getByRole('radio', { name: 'Inativos', exact: true }).click();
@@ -131,14 +73,16 @@ test('paginação, filtro e consulta por ID de morador', async ({ page }, info) 
 test('cadastro de morador, validação, endereço, seleção e troca de sessão', async ({ page }, info) => {
   const email = `cadastro-${stamp}-${info.project.name}@example.org`;
   await page.goto('/conta');
-  await page.getByRole('radio', { name: 'Criar conta de morador', exact: true }).click();
+  await page.getByRole('radio', { name: 'Criar conta', exact: true }).click();
   await page.getByLabel('Nome completo').fill('Moradora de teste');
   await page.getByLabel(/^E-mail/).fill(email);
   await page.getByLabel(/^Senha/).fill(senha!);
   await page.getByRole('button', { name: 'Criar minha conta', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sair da conta', exact: true })).toBeVisible();
-  await expect(page.getByLabel('Navegar para Materiais', { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('Navegar para Pontos', { exact: true })).toHaveCount(0);
+  const menuDoMorador = await itensDoMenu(page);
+  expect(menuDoMorador).not.toContain('Materiais');
+  expect(menuDoMorador).not.toContain('Pontos');
+  expect(menuDoMorador).toContain('Solicitações');
   await navegar(page, 'Moradores');
   await page.getByRole('button', { name: 'Editar dados', exact: true }).click();
   await page.getByLabel('Nome').fill('Moradora atualizada');
@@ -297,9 +241,9 @@ test('administração de pontos, validação e conflito com solicitações abert
     await api('POST', '/pontos', { ...endereco, nome: `Ponto ${info.project.name} ${i}`, recolhimentoDomiciliar: false });
   }
   await page.getByRole('radio', { name: '10', exact: true }).click();
-  await expect(page.getByText(/Página 1 de [2-9]/)).toBeVisible();
+  await expect(page.getByText(/página 1 de [2-9]/i)).toBeVisible();
   await botao('Próxima').click();
-  await expect(page.getByText(/Página 2 de [2-9]/)).toBeVisible();
+  await expect(page.getByText(/página 2 de [2-9]/i)).toBeVisible();
   await page.getByRole('radio', { name: 'Inativos', exact: true }).click();
   await expect(page.getByText('Nenhum ponto encontrado', { exact: true })).toBeVisible();
 });

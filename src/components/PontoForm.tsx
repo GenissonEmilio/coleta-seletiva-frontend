@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
-import { Button, Card, Field, Notice } from './ui';
+import { Button, ButtonRow, Card, Field, Notice } from './ui';
 import { colors } from '../theme';
 import type { PontoRequest, PontoResponse } from '../types/ponto';
 
@@ -10,16 +10,16 @@ const inicial: PontoRequest = {
 };
 
 const campos = [
-  { nome: 'nome', label: 'Nome', maxLength: 120, required: true },
-  { nome: 'logradouro', label: 'Logradouro', maxLength: 150, required: true },
-  { nome: 'numero', label: 'Número', maxLength: 10 },
-  { nome: 'bairro', label: 'Bairro', maxLength: 80, required: true },
-  { nome: 'municipio', label: 'Município', maxLength: 80, required: true },
-  { nome: 'uf', label: 'UF', maxLength: 2, required: true, autoCapitalize: 'characters' },
+  { nome: 'nome', label: 'Nome', placeholder: 'Ex.: Ecoponto Centro', maxLength: 120, required: true },
+  { nome: 'logradouro', label: 'Logradouro', placeholder: 'Ex.: Rua das Flores', maxLength: 150, required: true },
+  { nome: 'numero', label: 'Número', placeholder: 'Ex.: 120', maxLength: 10 },
+  { nome: 'bairro', label: 'Bairro', placeholder: 'Ex.: Centro', maxLength: 80, required: true },
+  { nome: 'municipio', label: 'Município', placeholder: 'Ex.: Aracaju', maxLength: 80, required: true },
+  { nome: 'uf', label: 'UF', placeholder: 'SE', maxLength: 2, required: true, autoCapitalize: 'characters' },
   { nome: 'cep', label: 'CEP', maxLength: 9, required: true, inputMode: 'numeric', placeholder: '00000000' },
-  { nome: 'complemento', label: 'Complemento', maxLength: 80 },
-  { nome: 'contato', label: 'Contato', maxLength: 120 },
-  { nome: 'horarios', label: 'Horários', multiline: true },
+  { nome: 'complemento', label: 'Complemento', placeholder: 'Ex.: Ao lado da praça', maxLength: 80 },
+  { nome: 'contato', label: 'Contato', placeholder: 'Telefone ou e-mail do ponto', maxLength: 120 },
+  { nome: 'horarios', label: 'Horários', placeholder: 'Ex.: Seg a sex, 8h às 17h', multiline: true },
 ] as const;
 
 interface Props {
@@ -92,10 +92,10 @@ export default function PontoForm({ ponto, enviando, erro, erros, onChange, onSa
           onValueChange={(valor) => alterar('recolhimentoDomiciliar', valor)} trackColor={{ true: colors.primary }} />
       </View>
       {erros.recolhimentoDomiciliar ? <Notice tone="error" message={erros.recolhimentoDomiciliar} /> : null}
-      <View style={styles.acoes}>
+      <ButtonRow>
         <Button label="Salvar ponto" onPress={salvar} loading={enviando} disabled={enviando} />
         <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={enviando} />
-      </View>
+      </ButtonRow>
     </Card>
   );
 }
@@ -107,5 +107,4 @@ const styles = StyleSheet.create({
   campo: { paddingBottom: 12, minWidth: 0 },
   coluna: { flexBasis: '46%', flexGrow: 1 },
   switch: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4 },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });
