@@ -1,9 +1,27 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Button, Card, ConfirmDialog, Field, Notice, Screen, Select } from '../components/ui';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { ClipboardList, MapPin, Recycle } from 'lucide-react-native';
+import { Button, Card, ConfirmDialog, Field, Notice, Screen, Segmented } from '../components/ui';
 import { useSession } from '../context/SessionContext';
 import { asApiError, fieldErrors } from '../services/http';
-import { colors } from '../theme';
+import { colors, radius, shadow } from '../theme';
+import { MosaicoMateriais, Ondas } from '../components/decoracao';
+
+const vantagens: { icone: LucideIcon; texto: string }[] = [
+  { icone: MapPin, texto: 'Pontos de coleta perto de você' },
+  { icone: Recycle, texto: 'Materiais aceitos e como prepará-los' },
+  { icone: ClipboardList, texto: 'Pedidos de recolhimento com histórico' },
+];
+
+function Vantagem({ icone: Icone, texto }: { icone: LucideIcon; texto: string }) {
+  return (
+    <View style={styles.vantagem}>
+      <View style={styles.vantagemIcone}><Icone size={18} color="#ffffff" /></View>
+      <Text style={styles.vantagemTexto}>{texto}</Text>
+    </View>
+  );
+}
 
 export default function ContaScreen() {
   const { contexto, autenticando, entrar, cadastrar, sair, atualizarContexto } = useSession();
@@ -16,6 +34,8 @@ export default function ContaScreen() {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const { width } = useWindowDimensions();
+  const amplo = width >= 900;
 
   async function submit() {
     if (autenticando) return;
@@ -64,34 +84,61 @@ export default function ContaScreen() {
   </Screen>;
 
   return <Screen title="Entre para participar" subtitle="Um novo destino começa com a sua escolha.">
-    <View style={styles.form}>
+    <View style={amplo ? styles.duasColunas : undefined}>
+    {amplo ? <View style={styles.painel}>
+      <Ondas />
+      <View style={styles.painelMosaico}><MosaicoMateriais compacto /></View>
+      <Text style={styles.painelTitulo}>Separar é o primeiro passo.</Text>
+      <Text style={styles.painelTexto}>Com a conta de morador você encontra pontos de coleta e acompanha seus pedidos de recolhimento.</Text>
+      <View style={styles.vantagens}>
+        {vantagens.map((vantagem) => <Vantagem key={vantagem.texto} {...vantagem} />)}
+      </View>
+    </View> : null}
+    <View style={[styles.form, amplo && styles.formAmplo]}>
       <Card>
-        <Select label="Acesso" value={mode} disabled={autenticando}
-          options={[{ label: 'Entrar', value: 'entrar' }, { label: 'Criar conta de morador', value: 'cadastrar' }]}
+        <Segmented label="Acesso" value={mode} disabled={autenticando} fill
+          options={[{ label: 'Entrar', value: 'entrar' }, { label: 'Criar conta', value: 'cadastrar' }]}
           onChange={value => { setMode(value); setError(''); setFields({}); setSenha(''); }} />
         {error ? <Notice message={error} tone="error" /> : null}
-        {mode === 'cadastrar' ? <Field label="Nome completo" required value={nome} onChangeText={setNome}
+        {mode === 'cadastrar' ? <Field label="Nome completo" placeholder="Ex.: Maria da Silva" required value={nome} onChangeText={setNome}
           autoComplete="name" maxLength={120} error={fields.nome} editable={!autenticando} /> : null}
-        <Field label="E-mail" required value={email} onChangeText={setEmail} keyboardType="email-address"
+        <Field label="E-mail" placeholder="nome@exemplo.com" required value={email} onChangeText={setEmail} keyboardType="email-address"
           autoCapitalize="none" autoCorrect={false} autoComplete="email" maxLength={160}
           error={fields.email} editable={!autenticando} />
-        <Field label="Senha" required value={senha} onChangeText={setSenha} secureTextEntry
+        <Field label="Senha" placeholder={mode === 'entrar' ? 'Digite sua senha' : 'Mínimo de 8 caracteres'} required value={senha} onChangeText={setSenha} secureTextEntry
           autoCapitalize="none" autoComplete={mode === 'entrar' ? 'current-password' : 'new-password'}
           error={fields.senha} editable={!autenticando} onSubmitEditing={submit} />
         {mode === 'cadastrar' ? <>
           <Text style={styles.hint}>Pelo menos 8 caracteres. Para sua segurança, não reutilize senhas.</Text>
-          <Field label="Telefone" value={telefone} onChangeText={setTelefone} keyboardType="phone-pad"
+          <Field label="Telefone" placeholder="(79) 99999-9999" value={telefone} onChangeText={setTelefone} keyboardType="phone-pad"
             maxLength={20} autoComplete="tel" error={fields.telefone} editable={!autenticando} />
         </> : null}
         <Button label={mode === 'entrar' ? 'Entrar na conta' : 'Criar minha conta'} onPress={submit} loading={autenticando} />
       </Card>
       <Text style={styles.footnote}>O cadastro cria um perfil de morador. Acesso administrativo e de operador é concedido pela equipe responsável.</Text>
     </View>
+    </View>
   </Screen>;
 }
 
 const styles = StyleSheet.create({
   form: { width: '100%', maxWidth: 520, gap: 16 },
+  formAmplo: { flex: 1, maxWidth: undefined },
+  duasColunas: { flexDirection: 'row', alignItems: 'stretch', gap: 24 },
+  painel: {
+    flex: 1, gap: 14, padding: 36, backgroundColor: colors.deep, borderRadius: 28, overflow: 'hidden',
+    justifyContent: 'center', ...shadow,
+  },
+  painelMosaico: { alignSelf: 'flex-start', marginBottom: 12 },
+  painelTitulo: { color: '#ffffff', fontSize: 30, fontWeight: '800', letterSpacing: -0.6, lineHeight: 36 },
+  painelTexto: { color: '#ffffff', fontSize: 16, lineHeight: 24, maxWidth: 460 },
+  vantagens: { gap: 12, marginTop: 8 },
+  vantagem: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  vantagemIcone: {
+    width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  vantagemTexto: { color: '#ffffff', fontSize: 15, fontWeight: '600' },
   eyebrow: { color: colors.muted, fontSize: 11, letterSpacing: 1.4, fontWeight: '700' },
   name: { color: colors.text, fontSize: 26, fontWeight: '700' },
   body: { color: colors.muted, fontSize: 15, lineHeight: 24 },

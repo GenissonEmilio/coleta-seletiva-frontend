@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, Screen, Select } from '../components/ui';
+import { Button, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, PaginationSummary, Screen, Select } from '../components/ui';
 import { asApiError, fieldErrors } from '../services/http';
 import { materiaisService } from '../services/materiais';
 import { colors } from '../theme';
@@ -241,6 +241,7 @@ export default function MateriaisScreen() {
               <Text accessibilityRole="header" style={styles.titulo}>{painel.tipo === 'novo' ? 'Novo material' : 'Editar material'}</Text>
               <Field
                 label="Nome"
+                placeholder="Ex.: Garrafa PET"
                 required
                 maxLength={80}
                 value={formulario.nome}
@@ -261,6 +262,7 @@ export default function MateriaisScreen() {
               />
               <Field
                 label="Descrição"
+                placeholder="Ex.: Garrafas e embalagens de plástico"
                 value={formulario.descricao}
                 onChangeText={(valor) => alterarCampo('descricao', valor)}
                 editable={!enviando}
@@ -269,6 +271,7 @@ export default function MateriaisScreen() {
               />
               <Field
                 label="Orientação de preparo"
+                placeholder="Ex.: Lave, seque e amasse antes de entregar"
                 value={formulario.orientacaoPreparo}
                 onChangeText={(valor) => alterarCampo('orientacaoPreparo', valor)}
                 editable={!enviando}
@@ -323,6 +326,26 @@ export default function MateriaisScreen() {
               setCarregandoLista(true);
             }}
           />
+          {lista && !erroLista ? (
+            <PaginationSummary
+              page={lista.number}
+              size={lista.size}
+              totalPages={lista.totalPages}
+              totalElements={lista.totalElements}
+              loading={carregandoLista}
+              onPageChange={(novaPagina) => {
+                if (novaPagina === pagina) return;
+                setPagina(novaPagina);
+                setCarregandoLista(true);
+              }}
+              onSizeChange={(novoTamanho) => {
+                if (novoTamanho === tamanho) return;
+                setTamanho(novoTamanho);
+                setPagina(0);
+                setCarregandoLista(true);
+              }}
+            />
+          ) : null}
           {carregandoLista ? (
             <View style={styles.carregamento} accessibilityLiveRegion="polite">
               <ActivityIndicator color={colors.primary} />

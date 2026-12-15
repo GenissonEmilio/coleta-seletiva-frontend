@@ -1,8 +1,14 @@
 import React from 'react';
-import { Text, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { LucideIcon } from 'lucide-react-native';
+import {
+  CircleUser, ClipboardList, HardHat, House, MapPin, Plus, Recycle, Search, Users,
+} from 'lucide-react-native';
+import BarraNavegacao from './BarraNavegacao';
+import Cabecalho from './Cabecalho';
+import { TrilhaProvider } from './trilha';
 import { useSession } from '../context/SessionContext';
 import InicioScreen from '../screens/InicioScreen';
 import ConsultaPublicaScreen from '../screens/ConsultaPublicaScreen';
@@ -17,7 +23,7 @@ import { colors } from '../theme';
 
 export type RootTabs = {
   Inicio: undefined;
-  ConsultaPublica: undefined;
+  ConsultaPublica: { pontoId?: number } | undefined;
   NovaSolicitacao: { pontoId: number };
   Solicitacoes: { id?: number } | undefined;
   Materiais: undefined;
@@ -31,7 +37,7 @@ const Tabs = createBottomTabNavigator<RootTabs>();
 
 const labels = {
   Inicio: 'Início',
-  ConsultaPublica: 'Consulta pública',
+  ConsultaPublica: 'Consultar pontos de coleta',
   NovaSolicitacao: 'Nova solicitação',
   Solicitacoes: 'Solicitações',
   Materiais: 'Materiais',
@@ -41,22 +47,25 @@ const labels = {
   Conta: 'Conta',
 };
 
-const icons = {
-  Inicio: '⌂',
-  ConsultaPublica: '⌕',
-  NovaSolicitacao: '+',
-  Solicitacoes: '☷',
-  Materiais: '♻',
-  Pontos: '⌖',
-  Operadores: '♙',
-  Moradores: '♧',
-  Conta: '◉',
+const icons: Record<keyof RootTabs, LucideIcon> = {
+  Inicio: House,
+  ConsultaPublica: Search,
+  NovaSolicitacao: Plus,
+  Solicitacoes: ClipboardList,
+  Materiais: Recycle,
+  Pontos: MapPin,
+  Operadores: HardHat,
+  Moradores: Users,
+  Conta: CircleUser,
 };
+
+// Telas abertas pelos botões das próprias telas, fora do menu.
+const ocultas: ReadonlySet<string> = new Set<keyof RootTabs>(['ConsultaPublica', 'NovaSolicitacao', 'Solicitacoes']);
+
 
 export default function AppNavigator() {
   const { contexto, sessionKey } = useSession();
   const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const desktop = width >= 900;
 
   return (
@@ -78,7 +87,7 @@ export default function AppNavigator() {
         config: {
           screens: {
             Inicio: '',
-            ConsultaPublica: 'consulta',
+            ConsultaPublica: { path: 'consulta/:pontoId?', parse: { pontoId: Number } },
             NovaSolicitacao: { path: 'solicitar/:pontoId', parse: { pontoId: Number } },
             Solicitacoes: { path: 'solicitacoes/:id?', parse: { id: Number } },
             Materiais: 'materiais',
@@ -90,49 +99,29 @@ export default function AppNavigator() {
         },
       }}
     >
+      <TrilhaProvider>
       <Tabs.Navigator
-        screenOptions={({ route }) => ({
+        backBehavior="history"
+        tabBar={(props) => (
+          <BarraNavegacao {...props} lateral={desktop} ocultas={ocultas} rotulos={labels} icones={icons}
+            tamanhoRotulo={width < 390 ? (contexto?.tipo === 'ADMINISTRADOR' ? 9 : 10) : 11} />
+        )}
+        screenOptions={({ route, navigation }) => ({
           title: labels[route.name],
-          headerTitle: () => (
-            <Text style={{ color: colors.primary, fontSize: 23, fontWeight: '800', letterSpacing: -1 }}>
-              coleta<Text style={{ color: colors.muted }}>.</Text>
-            </Text>
-          ),
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: colors.surface },
           tabBarPosition: desktop ? 'left' : 'bottom',
-          tabBarLabelPosition: desktop ? 'beside-icon' : 'below-icon',
-          tabBarActiveTintColor: colors.primary,
-          tabBarAccessibilityLabel: `Navegar para ${labels[route.name]}`,
-          tabBarInactiveTintColor: colors.muted,
-          tabBarActiveBackgroundColor: colors.primarySoft,
-          tabBarStyle: desktop
-            ? { width: 220, minWidth: 220, borderRightWidth: 1, padding: 12 }
-            : {
-                height: 76 + insets.bottom,
-                paddingTop: 6,
-                paddingBottom: Math.max(insets.bottom, 8),
-              },
-          tabBarItemStyle: { borderRadius: 10, marginVertical: 3 },
-          tabBarLabelStyle: { fontSize: width < 390 ? (contexto?.tipo === 'ADMINISTRADOR' ? 9 : 10) : 12, fontWeight: '600' },
-          tabBarIcon: ({ color }) => (
-            <Text style={{ color, fontSize: 23 }}>{icons[route.name]}</Text>
-          ),
+          header: () => <Cabecalho rota={route.name} rotulo={labels[route.name]} navigation={navigation} desktop={desktop} />,
           sceneStyle: { backgroundColor: colors.background },
         })}
       >
         <Tabs.Screen name="Inicio" component={InicioScreen} />
-        <Tabs.Screen name="ConsultaPublica" component={ConsultaPublicaScreen}
-          options={{ tabBarItemStyle: { display: 'none' }, tabBarButton: () => null }} />
+        <Tabs.Screen name="ConsultaPublica" component={ConsultaPublicaScreen} />
 
         {contexto ? (
-          <Tabs.Screen name="Solicitacoes" component={SolicitacoesScreen}
-            options={{ tabBarItemStyle: { display: 'none' }, tabBarButton: () => null }} />
+          <Tabs.Screen name="Solicitacoes" component={SolicitacoesScreen} />
         ) : null}
 
         {contexto?.tipo === 'MORADOR' ? (
-          <Tabs.Screen name="NovaSolicitacao" component={NovaSolicitacaoScreen}
-            options={{ tabBarItemStyle: { display: 'none' }, tabBarButton: () => null }} />
+          <Tabs.Screen name="NovaSolicitacao" component={NovaSolicitacaoScreen} />
         ) : null}
 
         {contexto?.tipo === 'ADMINISTRADOR' ? (
@@ -157,6 +146,7 @@ export default function AppNavigator() {
 
         <Tabs.Screen name="Conta" component={ContaScreen} />
       </Tabs.Navigator>
+      </TrilhaProvider>
     </NavigationContainer>
   );
 }

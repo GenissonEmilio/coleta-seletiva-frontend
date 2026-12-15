@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import {
-  Button, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, Screen, Select,
+  Button, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, PaginationSummary, Screen, Select,
 } from '../components/ui';
 import { useSession } from '../context/SessionContext';
 import { asApiError, fieldErrors } from '../services/http';
@@ -184,9 +184,9 @@ function AdministracaoOperadores({ onForbidden }: { onForbidden: (mensagem: stri
       <Screen key="form" title={operador ? 'Editar operador' : 'Novo operador'}>
         <Card>
           {erro && !erros.email ? <Notice tone="error" message={erro} /> : null}
-          <Field label="Nome" required maxLength={120} value={draft.nome} error={erros.nome}
+          <Field label="Nome" placeholder="Ex.: João Souza" required maxLength={120} value={draft.nome} error={erros.nome}
             editable={!enviando} onChangeText={(valor) => alterarCampo('nome', valor)} />
-          <Field label="E-mail" required maxLength={160} value={draft.email} error={erros.email}
+          <Field label="E-mail" placeholder="nome@exemplo.com" required maxLength={160} value={draft.email} error={erros.email}
             keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
             editable={!enviando} onChangeText={(valor) => alterarCampo('email', valor)} />
           <View style={styles.acoes}>
@@ -272,6 +272,11 @@ function AdministracaoOperadores({ onForbidden }: { onForbidden: (mensagem: stri
     <Screen key="lista" title="Operadores"
       action={<Button label="Novo operador" onPress={() => abrir({ tipo: 'novo' })} />}>
       <Card>
+        {lista ? (
+          <PaginationSummary page={lista.number} size={lista.size} totalPages={lista.totalPages}
+          totalElements={lista.totalElements} loading={carregando} onPageChange={setPagina}
+          onSizeChange={(valor) => { setTamanho(valor); setPagina(0); }} />
+        ) : null}
         {carregando ? (
           <ActivityIndicator color={colors.primary} accessibilityLabel="Carregando operadores" />
         ) : erroLista ? (

@@ -2,8 +2,8 @@ import { fetchComOperadores } from './operadoresMock';
 import type { Contexto, ErroCampo, LoginResponse, Page } from '../types/api';
 import type { PontoPublicoDetalheResponse } from '../types/consultaPublica';
 import type { EnderecoResponse } from '../types/morador';
-import type { ItemSolicitacao, ItemSolicitacaoRequest, SolicitacaoCorrecaoRequest, SolicitacaoRequest,
-  SolicitacaoResponse, SolicitacaoResumoResponse } from '../types/solicitacao';
+import type { ItemSolicitacao, ItemSolicitacaoRequest, SituacaoSolicitacao, SolicitacaoCorrecaoRequest,
+  SolicitacaoRequest, SolicitacaoResponse, SolicitacaoResumoResponse } from '../types/solicitacao';
 
 const enderecos: EnderecoResponse[] = [
   {
@@ -199,21 +199,108 @@ function simularMudancaExterna(registro: SolicitacaoResponse) {
   }
 }
 
+// FE-13: CS-DEMO-1010 (ponto 1) simula outro operador iniciando o recolhimento durante a ação.
+const ID_ATENDIMENTO_CONCORRENTE = 1010;
+const atendimentosConcorrentes = new Set<number>();
+
+function simularAtendimentoConcorrente(registro: SolicitacaoResponse) {
+  if (registro.id !== ID_ATENDIMENTO_CONCORRENTE || atendimentosConcorrentes.has(registro.id)) return;
+  if (registro.situacao !== 'SOLICITADA') return;
+  atendimentosConcorrentes.add(registro.id);
+
+  const agendadaEm = new Date(Date.now() - 60000).toISOString();
+  const iniciadaEm = new Date().toISOString();
+  registro.historico.push(
+    {
+      situacaoAnterior: 'SOLICITADA', situacaoNova: 'AGENDADA', ocorridoEm: agendadaEm,
+      responsavelTipo: 'OPERADOR', responsavelId: 2, motivo: null, agendamentoNovo: iniciadaEm,
+    },
+    {
+      situacaoAnterior: 'AGENDADA', situacaoNova: 'EM_RECOLHIMENTO', ocorridoEm: iniciadaEm,
+      responsavelTipo: 'OPERADOR', responsavelId: 2, motivo: null, agendamentoNovo: null,
+    },
+  );
+  registro.situacao = 'EM_RECOLHIMENTO';
+  registro.agendadaPara = iniciadaEm;
+  registro.versao += 2;
+}
+
+type AcaoMock = 'agendamento' | 'recusa' | 'cancelamento';
+const destinoDaAcao: Record<AcaoMock, SituacaoSolicitacao> = {
+  agendamento: 'AGENDADA', recusa: 'RECUSADA', cancelamento: 'CANCELADA',
+};
+const origensDaAcao: Record<AcaoMock, SituacaoSolicitacao[]> = {
+  agendamento: ['SOLICITADA'], recusa: ['SOLICITADA'], cancelamento: ['SOLICITADA', 'AGENDADA'],
+};
+
+/** Mesma ordem de respostas da API-12: 403, 404, 400 por campo e 409 de versão ou transição. */
+function executarAcao(acao: AcaoMock, id: number, contexto: Contexto, corpo: RequestInit['body']) {
+  if (acao === 'cancelamento' ? contexto.tipo === 'ADMINISTRADOR' : contexto.tipo !== 'OPERADOR') {
+    return erro(403, 'ACESSO_NEGADO', acao === 'cancelamento'
+      ? 'Cancelamento permitido ao morador dono ou ao operador do ponto.'
+      : 'Operação permitida apenas ao operador do ponto.');
+  }
+  const registro = solicitacoes.get(id);
+  if (!registro || !podeConsultar(contexto, registro)) return naoEncontrada();
+
+  const request = JSON.parse(String(corpo ?? '{}')) as { versao?: unknown; agendadaPara?: unknown; motivo?: unknown };
+  if (typeof request.versao !== 'number' || !Number.isSafeInteger(request.versao) || request.versao < 0) {
+    return entradaInvalida('versao', 'deve ser um inteiro não negativo');
+  }
+
+  let agendamentoNovo: string | null = null;
+  let motivo: string | null = null;
+  if (acao === 'agendamento') {
+    const texto = typeof request.agendadaPara === 'string' ? request.agendadaPara : '';
+    if (!/(Z|[+-]\d{2}:\d{2})$/.test(texto) || Number.isNaN(Date.parse(texto))) {
+      return entradaInvalida('agendadaPara', 'informe data e hora com fuso horário');
+    }
+    if (Date.parse(texto) <= Date.now()) return entradaInvalida('agendadaPara', 'deve ser uma data e hora futuras');
+    agendamentoNovo = new Date(Date.parse(texto)).toISOString();
+  } else {
+    motivo = typeof request.motivo === 'string' ? request.motivo.trim() : '';
+    if (!motivo) return entradaInvalida('motivo', 'não deve estar em branco');
+  }
+
+  simularAtendimentoConcorrente(registro);
+  if (registro.versao !== request.versao) {
+    return erro(409, 'CONFLITO_VERSAO', 'A solicitação foi alterada por outra operação. Recarregue e tente novamente.');
+  }
+  if (!origensDaAcao[acao].includes(registro.situacao)) {
+    return erro(409, 'TRANSICAO_INVALIDA', 'A ação não é permitida na situação atual da solicitação.');
+  }
+
+  registro.historico.push({
+    situacaoAnterior: registro.situacao, situacaoNova: destinoDaAcao[acao], ocorridoEm: new Date().toISOString(),
+    responsavelTipo: contexto.tipo === 'OPERADOR' ? 'OPERADOR' : 'MORADOR', responsavelId: contexto.id,
+    motivo, agendamentoNovo,
+  });
+  registro.situacao = destinoDaAcao[acao];
+  if (agendamentoNovo) registro.agendadaPara = agendamentoNovo;
+  registro.versao += 1;
+  return json(registro);
+}
+
 export const fetchComSolicitacoes: typeof fetch = async (input, init) => {
   const url = new URL(String(input));
   const metodo = init?.method ?? 'GET';
   const raiz = '/api/v1/solicitacoes';
   const rota = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)(\/dados|\/historico)?$/);
   const rotaEndereco = url.pathname.match(/^\/api\/v1\/moradores\/(\d+)\/enderecos$/);
+  const rotaAcao = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)\/(agendamento|recusa|cancelamento)$/);
   if (url.pathname.startsWith('/api/v1/publico/') || url.pathname === raiz || rota) {
     await (preparar ??= prepararPontos(url));
   }
 
-  if (url.pathname !== raiz && !rota && !rotaEndereco) return fetchComOperadores(input, init);
+  if (url.pathname !== raiz && !rota && !rotaEndereco && !rotaAcao) return fetchComOperadores(input, init);
 
   const sessao = await fetchComOperadores(new URL('/api/v1/contexto', url).toString(), { headers: init?.headers });
   if (!sessao.ok) return sessao;
   const contexto: Contexto = await sessao.json();
+
+  if (rotaAcao && metodo === 'POST') {
+    return executarAcao(rotaAcao[2] as AcaoMock, Number(rotaAcao[1]), contexto, init?.body);
+  }
 
   if (rotaEndereco && metodo === 'GET' && contexto.tipo === 'MORADOR' && contexto.id === Number(rotaEndereco[1])) {
     const number = Number(url.searchParams.get('page') ?? 0);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, Select } from './ui';
+import { Button, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, PaginationSummary, Select } from './ui';
 import { asApiError, fieldErrors } from '../services/http';
 import { materiaisService } from '../services/materiais';
 import { pontoMateriaisService } from '../services/pontoMateriais';
@@ -217,7 +217,7 @@ export default function PontoMateriais({ pontoId, nomePonto, onClose }: Props) {
             setErroAcao('');
             setErros((atuais) => ({ ...atuais, limitePorSolicitacao: '' }));
           }} />
-        <Field label="Observações" multiline value={form.observacoes} error={erros.observacoes}
+        <Field label="Observações" placeholder="Ex.: Somente papel limpo" multiline value={form.observacoes} error={erros.observacoes}
           editable={!enviando} onChangeText={(observacoes) => {
             setForm({ ...form, observacoes });
             setErroAcao('');
@@ -247,6 +247,11 @@ export default function PontoMateriais({ pontoId, nomePonto, onClose }: Props) {
       {sucesso ? <Notice tone="success" message={sucesso} /> : null}
       {erroAcao ? <Notice tone="error" message={erroAcao} /> : null}
 
+      {lista ? (
+        <PaginationSummary page={lista.number} size={lista.size} totalPages={lista.totalPages}
+        totalElements={lista.totalElements} loading={carregando || enviando} onPageChange={setPagina}
+        onSizeChange={(novoTamanho) => { setTamanho(novoTamanho); setPagina(0); }} />
+      ) : null}
       {carregando ? (
         <ActivityIndicator accessibilityLabel="Carregando materiais aceitos" color={colors.primary} />
       ) : erroLista ? (

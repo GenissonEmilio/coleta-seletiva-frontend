@@ -22,6 +22,17 @@ export interface SolicitacaoCorrecaoRequest {
   itens: ItemSolicitacaoRequest[];
 }
 
+export interface SolicitacaoAgendamentoRequest {
+  versao: number;
+  agendadaPara: string;
+}
+
+/** Corpo comum de recusa e cancelamento. */
+export interface SolicitacaoEncerramentoRequest {
+  versao: number;
+  motivo: string;
+}
+
 export interface EnderecoCopiado extends EnderecoRequest {
   enderecoId: number;
 }

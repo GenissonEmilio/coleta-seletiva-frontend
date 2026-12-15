@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import {
-  Button, Card, ConfirmDialog, EmptyState, Notice, Pagination, Screen, Select,
+  Button, Card, ConfirmDialog, EmptyState, Notice, Pagination, PaginationSummary, Screen, Select,
 } from '../components/ui';
 import PontoDetalhe from '../components/PontoDetalhe';
 import PontoForm from '../components/PontoForm';
@@ -222,6 +222,21 @@ export default function PontosScreen() {
           }}
         />
 
+        {lista ? (
+          <PaginationSummary
+            page={lista.number}
+            size={lista.size}
+            totalPages={lista.totalPages}
+            totalElements={lista.totalElements}
+            loading={carregando}
+            onPageChange={setPagina}
+            onSizeChange={(valor) => {
+              if (valor === tamanho) return;
+              setTamanho(valor);
+              setPagina(0);
+            }}
+          />
+        ) : null}
         {carregando ? (
           <View style={styles.carregamento} accessibilityLiveRegion="polite">
             <ActivityIndicator color={colors.primary} />
