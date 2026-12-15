@@ -1,3 +1,4 @@
+import { responderIndicadores } from './indicadoresMock';
 import { fetchComOperadores } from './operadoresMock';
 import type { Contexto, ErroCampo, LoginResponse, Page } from '../types/api';
 import type { PontoPublicoDetalheResponse } from '../types/consultaPublica';
@@ -140,6 +141,60 @@ function semearTentativas(registro: SolicitacaoResponse) {
   registro.versao = registro.historico.length - 1;
 }
 semearExecucao();
+
+/**
+ * FE-16: solicitações do ponto 3 para o painel de indicadores. Há concluídas em novembro e dezembro, com o mesmo
+ * material em duas unidades (Óleo vegetal em L e em kg), além de uma recusada e uma cancelada.
+ */
+function semearIndicadores() {
+  type Unidade = ItemSolicitacao['unidade'];
+  const concluidas: [number, string, string, [number, string, Unidade, number][]][] = [
+    [1030, '2026-11-08T09:00:00-03:00', '2026-11-10T11:00:00-03:00', [[1, 'Papel', 'KG', 12.5]]],
+    [1031, '2026-11-18T09:00:00-03:00', '2026-11-22T10:30:00-03:00', [[1, 'Papel', 'KG', 8], [2, 'Óleo vegetal', 'LITRO', 3.25]]],
+    [1032, '2026-12-02T09:00:00-03:00', '2026-12-05T15:00:00-03:00', [[3, 'Latas', 'UNIDADE', 40], [4, 'Vidro', 'KG', 15]]],
+    [1033, '2026-12-06T09:00:00-03:00', '2026-12-09T14:00:00-03:00', [[2, 'Óleo vegetal', 'LITRO', 5]]],
+    [1034, '2026-12-07T09:00:00-03:00', '2026-12-10T16:00:00-03:00', [[2, 'Óleo vegetal', 'KG', 2.75]]],
+  ];
+  const modelo = (id: number, situacao: SituacaoSolicitacao, criadaEm: string) => ({
+    id, protocolo: `CS-DEMO-${id}`, situacao, versao: 1, criadaEm, agendadaPara: null, concluidaEm: null,
+    moradorId: 2, pontoId: 3,
+    endereco: {
+      enderecoId: 2, logradouro: 'Rua das Acácias', numero: '51', semNumero: false,
+      bairro: 'Centro', municipio: 'Aracaju', uf: 'SE', cep: '49000000', complemento: null,
+    },
+    observacoes: null,
+  });
+  const criacao = (criadaEm: string): SolicitacaoResponse['historico'][number] => ({
+    situacaoAnterior: null, situacaoNova: 'SOLICITADA', ocorridoEm: criadaEm,
+    responsavelTipo: 'MORADOR', responsavelId: 2, motivo: null, agendamentoNovo: null,
+  });
+
+  for (const [id, criadaEm, concluidaEm, itens] of concluidas) {
+    solicitacoes.set(id, {
+      ...modelo(id, 'CONCLUIDA', criadaEm), concluidaEm, versao: 3,
+      itens: itens.map(([materialId, nomeMaterial, unidade, efetiva]) => ({
+        materialId, nomeMaterial, unidade, quantidadeEstimada: efetiva, quantidadeEfetiva: efetiva,
+      })),
+      historico: [criacao(criadaEm), {
+        situacaoAnterior: 'EM_RECOLHIMENTO', situacaoNova: 'CONCLUIDA', ocorridoEm: concluidaEm,
+        responsavelTipo: 'OPERADOR', responsavelId: 1, motivo: null, agendamentoNovo: null,
+      }],
+    });
+  }
+  for (const [id, situacao, criadaEm] of [
+    [1035, 'RECUSADA', '2026-11-12T09:00:00-03:00'], [1036, 'CANCELADA', '2026-12-03T09:00:00-03:00'],
+  ] as const) {
+    solicitacoes.set(id, {
+      ...modelo(id, situacao, criadaEm),
+      itens: [{ materialId: 4, nomeMaterial: 'Vidro', unidade: 'KG', quantidadeEstimada: 2, quantidadeEfetiva: null }],
+      historico: [criacao(criadaEm), {
+        situacaoAnterior: 'SOLICITADA', situacaoNova: situacao, ocorridoEm: criadaEm,
+        responsavelTipo: 'OPERADOR', responsavelId: 1, motivo: 'Exemplo de encerramento.', agendamentoNovo: null,
+      }],
+    });
+  }
+}
+semearIndicadores();
 
 function podeConsultar(contexto: Contexto, registro: SolicitacaoResponse) {
   return contexto.tipo === 'ADMINISTRADOR'
@@ -431,16 +486,22 @@ export const fetchComSolicitacoes: typeof fetch = async (input, init) => {
   const raiz = '/api/v1/solicitacoes';
   const rota = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)(\/dados|\/historico)?$/);
   const rotaEndereco = url.pathname.match(/^\/api\/v1\/moradores\/(\d+)\/enderecos$/);
+  const rotaIndicadores = url.pathname.match(/^\/api\/v1\/indicadores\/(solicitacoes|recolhimentos)$/);
   const rotaAcao = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)\/(agendamento|recusa|cancelamento|inicio|conclusao|reagendamento|tentativa-sem-sucesso)$/);
   if (url.pathname.startsWith('/api/v1/publico/') || url.pathname === raiz || rota) {
     await (preparar ??= prepararPontos(url));
   }
 
-  if (url.pathname !== raiz && !rota && !rotaEndereco && !rotaAcao) return fetchComOperadores(input, init);
+  if (url.pathname !== raiz && !rota && !rotaEndereco && !rotaAcao && !rotaIndicadores) return fetchComOperadores(input, init);
 
   const sessao = await fetchComOperadores(new URL('/api/v1/contexto', url).toString(), { headers: init?.headers });
   if (!sessao.ok) return sessao;
   const contexto: Contexto = await sessao.json();
+
+  if (rotaIndicadores && metodo === 'GET') {
+    const resposta = responderIndicadores(rotaIndicadores[1] as 'solicitacoes' | 'recolhimentos', url.searchParams, contexto, [...solicitacoes.values()]);
+    return json(resposta.corpo, resposta.status);
+  }
 
   if (rotaAcao && metodo === 'POST') {
     return executarAcao(rotaAcao[2] as AcaoMock, Number(rotaAcao[1]), contexto, init?.body);

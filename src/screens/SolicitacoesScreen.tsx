@@ -6,6 +6,7 @@ import {
 } from '../components/ui';
 import { useTrilha } from '../navigation/trilha';
 import SolicitacaoAcoes from '../components/SolicitacaoAcoes';
+import { periodoDosCampos } from '../components/periodo';
 import {
   descreverMudanca, formatarDataDigitada, formatarDataHora, formatoData, lerHistorico, quantidadeLegivel, rotulosSituacao as situacoes,
   tomSituacao, unidadesCurtas,
@@ -30,20 +31,6 @@ const responsaveis = { MORADOR: 'Morador', OPERADOR: 'Operador', ADMIN: 'Adminis
 type Rascunho = { inicio: string; fim: string; ponto: string; situacao: SituacaoSolicitacao | '' };
 const vazio: Rascunho = { inicio: '', fim: '', ponto: '', situacao: '' };
 type Props = BottomTabScreenProps<RootTabs, 'Solicitacoes'>;
-
-function dataCivil(texto: string, diaSeguinte: boolean) {
-  const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto);
-  if (!partes) return undefined;
-  const [, dia, mes, ano] = partes;
-  const iso = `${ano}-${mes}-${dia}`;
-  const data = new Date(`${iso}T00:00:00Z`);
-  if (ano === '0000' || Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== iso) return undefined;
-
-  if (diaSeguinte) data.setUTCDate(data.getUTCDate() + 1);
-  const diaCivil = data.toISOString().slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(diaCivil)) return undefined;
-  return `${diaCivil}T00:00:00-03:00`;
-}
 
 function erroDeConsulta(falha: unknown) {
   const erro = asApiError(falha);
@@ -118,17 +105,11 @@ function ConsultaSolicitacoes({ contexto, id, onOpen, onClose }: ConsultaProps) 
   }
 
   function buscar() {
-    const inicioTexto = draft.inicio.trim();
-    const fimTexto = draft.fim.trim();
     const pontoTexto = draft.ponto.trim();
-    const inicio = inicioTexto ? dataCivil(inicioTexto, false) : undefined;
-    const fim = fimTexto ? dataCivil(fimTexto, true) : undefined;
+    const { inicio, fim, erros } = periodoDosCampos(draft.inicio, draft.fim);
     const pontoId = pontoTexto ? Number(pontoTexto) : undefined;
-    const invalidos: Partial<Record<keyof Rascunho, string>> = {};
+    const invalidos: Partial<Record<keyof Rascunho, string>> = { ...erros };
 
-    if (inicioTexto && !inicio) invalidos.inicio = 'Informe uma data válida em DD/MM/AAAA.';
-    if (fimTexto && !fim) invalidos.fim = 'Informe uma data válida em DD/MM/AAAA.';
-    if (inicio && fim && inicio >= fim) invalidos.fim = 'A data final deve ser igual ou posterior à inicial.';
     if (pontoId !== undefined && (!/^\d+$/.test(pontoTexto) || !Number.isSafeInteger(pontoId) || pontoId <= 0)) {
       invalidos.ponto = 'Informe um número de ponto válido.';
     }

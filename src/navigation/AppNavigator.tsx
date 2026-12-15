@@ -4,7 +4,7 @@ import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { LucideIcon } from 'lucide-react-native';
 import {
-  CircleUser, ClipboardList, HardHat, House, MapPin, Plus, Recycle, Search, Users,
+  ChartColumn, CircleUser, ClipboardList, HardHat, House, MapPin, Plus, Recycle, Search, Users,
 } from 'lucide-react-native';
 import BarraNavegacao from './BarraNavegacao';
 import Cabecalho from './Cabecalho';
@@ -15,6 +15,7 @@ import ConsultaPublicaScreen from '../screens/ConsultaPublicaScreen';
 import SolicitacoesScreen from '../screens/SolicitacoesScreen';
 import NovaSolicitacaoScreen from '../screens/NovaSolicitacaoScreen';
 import ContaScreen from '../screens/ContaScreen';
+import IndicadoresScreen from '../screens/IndicadoresScreen';
 import MateriaisScreen from '../screens/MateriaisScreen';
 import MoradoresScreen from '../screens/MoradoresScreen';
 import OperadoresScreen from '../screens/OperadoresScreen';
@@ -26,6 +27,7 @@ export type RootTabs = {
   ConsultaPublica: { pontoId?: number } | undefined;
   NovaSolicitacao: { pontoId: number };
   Solicitacoes: { id?: number } | undefined;
+  Indicadores: undefined;
   Materiais: undefined;
   Pontos: undefined;
   Operadores: undefined;
@@ -40,6 +42,7 @@ const labels = {
   ConsultaPublica: 'Consultar pontos de coleta',
   NovaSolicitacao: 'Nova solicitação',
   Solicitacoes: 'Solicitações',
+  Indicadores: 'Indicadores',
   Materiais: 'Materiais',
   Pontos: 'Pontos',
   Operadores: 'Operadores',
@@ -52,6 +55,7 @@ const icons: Record<keyof RootTabs, LucideIcon> = {
   ConsultaPublica: Search,
   NovaSolicitacao: Plus,
   Solicitacoes: ClipboardList,
+  Indicadores: ChartColumn,
   Materiais: Recycle,
   Pontos: MapPin,
   Operadores: HardHat,
@@ -94,6 +98,7 @@ export default function AppNavigator() {
             ConsultaPublica: { path: 'consulta/:pontoId?', parse: { pontoId: Number } },
             NovaSolicitacao: { path: 'solicitar/:pontoId', parse: { pontoId: Number } },
             Solicitacoes: { path: 'solicitacoes/:id?', parse: { id: Number } },
+            Indicadores: 'indicadores',
             Materiais: 'materiais',
             Pontos: 'pontos',
             Operadores: 'operadores',
@@ -133,6 +138,10 @@ export default function AppNavigator() {
 
         {contexto?.tipo === 'MORADOR' ? (
           <Tabs.Screen name="NovaSolicitacao" component={NovaSolicitacaoScreen} />
+        ) : null}
+
+        {contexto?.tipo === 'ADMINISTRADOR' ? (
+          <Tabs.Screen name="Indicadores" component={IndicadoresScreen} />
         ) : null}
 
         {contexto?.tipo === 'ADMINISTRADOR' ? (
