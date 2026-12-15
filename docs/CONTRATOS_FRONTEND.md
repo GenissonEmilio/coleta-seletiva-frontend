@@ -33,15 +33,37 @@ serviços por recurso em `src/services`, tipos em `src/types` e sessão em
   `required?`, `error?`, `disabled?`.
 - `Notice`: `message`, `tone?:error|success|info`, `onRetry?`.
 - `EmptyState`: `title`, `description?`, `onRetry?`.
-- `Pagination`: `page`, `size`, `totalPages`, `totalElements`, `loading?`,
-  `onPageChange(page)`, `onSizeChange(size)`; tamanhos 10, 20, 50, 100.
-- `ConfirmDialog`: `visible`, `title`, `message?`, `confirmLabel?`, `destructive?`,
-  `loading?`, `onConfirm(reason?)`, `onCancel()`, `reasonRequired?`.
+- `PaginationSummary`: `page`, `size`, `totalPages`, `totalElements`, `loading?`,
+  `onSizeChange(size)`. Fica no topo da lista: total, página atual e itens por página
+  (10, 20, 50, 100).
+- `Pagination`: `page`, `totalPages`, `loading?`, `onPageChange(page)`. Fica no rodapé, com
+  só Anterior e Próxima, e não aparece com uma página. Aceita as mesmas props do resumo,
+  para a tela montar um objeto e repassar aos dois.
+- `Grade`: `itens`, `colunas`, `chave(item)`, `render(item)`. Cartões com colunas de largura
+  igual; use `colunasGrade(largura)` (1, 2 ou 3 colunas).
+- `Segmented`: `label`, `value`, `options:{label,value}[]`, `onChange(value)`, `disabled?`,
+  `fill?`. Opções curtas lado a lado, como abas.
+- `OptionsDialog`: `visible`, `title`, `options:{label,description?,onPress}[]`, `onClose()`.
+  Janela de "Mais opções" com X no topo; escolher uma opção fecha a janela.
+- `ConfirmDialog`: `visible`, `title`, `message?`, `confirmLabel?`, `cancelLabel?`, `destructive?`,
+  `loading?`, `onConfirm(reason?)`, `onCancel()`, `reasonRequired?`, `error?`
+  (falha do envio exibida no próprio diálogo, preservando o motivo).
+- `Badge`: `label`, `tone?:info|warning|progress|success|danger|neutral`. Selo em pílula
+  com fundo colorido e texto; usado para a situação das solicitações e dos pontos.
+- `transicao`: estilo de transição suave (só web) para efeitos de hover.
 
-`src/theme.ts` exporta `colors`: `background`, `surface`, `text`, `muted`,
-`primary`, `primarySoft`, `border`, `danger`, `dangerSoft`, `success`, `info`.
-Usar cores claras e verde escuro, contraste legível, espaços consistentes e
-campos com largura flexível. Não incluir dependências de UI por funcionalidade.
+`src/components/decoracao.tsx`: `Ondas`, `RecorteCurvo`, `MosaicoMateriais`, `BotaoSeta`,
+`useAvanco(ativo)` (seta que avança no hover) e `useEndireitar(inclinacao)` (peça inclinada
+que fica reta no hover).
+
+`src/navigation/trilha.tsx`: `useTrilha(passos)` publica o caminho de pão da tela
+(`{rotulo, abrir?}[]`, sem o Início); o cabeçalho (`src/navigation/Cabecalho.tsx`) mostra
+o caminho no desktop e só o nome da tela atual no celular.
+
+`src/theme.ts` exporta `colors`, `radius` (`card`, `control`, `pill`) e `shadow`. As cores,
+a tipografia, os espaços, a navegação e as animações estão descritos em
+[DESIGN.md](DESIGN.md), que é a regra para qualquer tela nova. Não incluir dependências de
+UI por funcionalidade.
 
 ## Próximos módulos
 

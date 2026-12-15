@@ -72,8 +72,8 @@ e2e/
 scripts/validar-integracao.py
 ```
 
-Consulte os [contratos compartilhados](docs/CONTRATOS_FRONTEND.md) antes de criar
-novos módulos. As páginas enviam `page`/`size` e recebem `number` do Spring.
+Consulte os [contratos compartilhados](docs/CONTRATOS_FRONTEND.md) e as
+[regras de design](docs/DESIGN.md) antes de criar novos módulos. As páginas enviam `page`/`size` e recebem `number` do Spring.
 Filtros reiniciam a página. O banco ordena e pagina. O cliente preserva os erros
 por campo e não repete mutações automaticamente. O endereço selecionado no
 contexto pertence ao próprio morador e fica disponível para FE-11.
