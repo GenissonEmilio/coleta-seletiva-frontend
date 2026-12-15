@@ -95,7 +95,7 @@ function CaminhoDePao({ passos }: { passos: Passo[] }) {
 
 /**
  * Cabeçalho fixo de todas as telas. No desktop, caminho de pão e acesso à conta; no celular,
- * menu hambúrguer e marca na faixa escura e, logo abaixo, só o nome da tela atual (menos na Início).
+ * só a faixa escura com o menu hambúrguer, a marca e a conta; o título vem da própria tela.
  */
 export default function Cabecalho({ rota, rotulo, navigation, desktop, abrirMenu }: Props) {
   const insets = useSafeAreaInsets();
@@ -125,14 +125,7 @@ export default function Cabecalho({ rota, rotulo, navigation, desktop, abrirMenu
         </View>
         <AtalhoConta navigation={navigation} compacto />
       </View>
-      {/* A Início já abre com o próprio título; a faixa só repetiria o nome. */}
-      {rota === 'Inicio' ? null : (
-        <View style={styles.faixaTitulo}>
-          <Text accessibilityRole="header" testID="titulo-da-tela" style={styles.tituloCelular} numberOfLines={1}>
-            {passos[passos.length - 1]?.rotulo}
-          </Text>
-        </View>
-      )}
+
     </View>
   );
 }
@@ -150,12 +143,6 @@ const styles = StyleSheet.create({
   hamburguer: {
     width: 44, height: 44, marginLeft: -6, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
   },
-  // No celular não há espaço para o caminho inteiro: mostra só onde a pessoa está.
-  faixaTitulo: {
-    paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.surface,
-    borderBottomWidth: 1, borderBottomColor: colors.border,
-  },
-  tituloCelular: { color: colors.text, fontSize: 16, fontWeight: '800' },
   trilha: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0 },
   peca: {
     width: 38, height: 38, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
