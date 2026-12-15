@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, EmptyState, Field, Notice, Screen, Select } from '../components/ui';
+import { Button, ButtonRow, Card, EmptyState, Field, Notice, Screen, Select } from '../components/ui';
 import { useSession } from '../context/SessionContext';
 import { useTrilha } from '../navigation/trilha';
 import type { RootTabs } from '../navigation/AppNavigator';
@@ -151,7 +151,7 @@ function FluxoSolicitacao({ pontoId, moradorId, enderecoInicial, onVoltarAoPonto
               {item.nomeMaterial} · {quantidadeLegivel(item.quantidadeEstimada)} {unidades[item.unidade]}
             </Text>
           ))}
-          <View style={styles.acoes}>
+          <ButtonRow>
             {registro.situacao === 'SOLICITADA' ? (
               <Button label="Corrigir dados" disabled={lendo || !!erroLeitura}
                 onPress={() => { setSucesso(''); setCorrigindo(true); }} />
@@ -162,7 +162,7 @@ function FluxoSolicitacao({ pontoId, moradorId, enderecoInicial, onVoltarAoPonto
               setRegistro(null);
               onVoltarAoPonto();
             }} />
-          </View>
+          </ButtonRow>
         </Card>
       </Screen>
     );
@@ -380,36 +380,36 @@ function FormularioSolicitacao({
             {material?.limitePorSolicitacao != null ? <Text style={styles.texto}>
               Máximo de {quantidadeLegivel(material.limitePorSolicitacao)} {unidades[material.unidade]} por solicitação.
             </Text> : null}
-            <View style={styles.acoes}>
+            <ButtonRow>
               <Button label="Remover item" accessibilityLabel={`Remover item ${indice + 1}`}
                 variant="ghost" disabled={enviando || linhas.length === 1} onPress={() => {
                   setLinhas((atuais) => atuais.filter((item) => item.chave !== linha.chave));
                   setCampos({});
                 }} />
-            </View>
+            </ButtonRow>
           </View>
         );
       })}
 
-      <View style={styles.acoes}>
+      <ButtonRow>
         <Button label="Adicionar material" variant="secondary" disabled={enviando || linhas.length >= materiais.length}
           onPress={() => {
             const chave = proximaChave.current++;
             setLinhas((atuais) => [...atuais, { chave, materialId: 0, quantidade: '' }]);
             setCampos({});
           }} />
-      </View>
+      </ButtonRow>
       {!registro ? <Field label="Observações" placeholder="Ex.: Deixar na portaria, portão azul" multiline editable={!enviando} value={observacoes}
         error={campos.observacoes} onChangeText={(valor) => {
           setObservacoes(valor);
           setCampos((atuais) => ({ ...atuais, observacoes: '' }));
           if (!conflito) setErro('');
         }} /> : null}
-      <View style={styles.acoes}>
+      <ButtonRow>
         <Button label={registro ? 'Salvar correção' : 'Enviar solicitação'} loading={enviando}
           disabled={!podeEnviar} onPress={() => void enviar()} />
         <Button label="Cancelar" variant="ghost" disabled={enviando} onPress={onCancel} />
-      </View>
+      </ButtonRow>
     </Card>
   );
 }
@@ -418,5 +418,4 @@ const styles = StyleSheet.create({
   titulo: { color: colors.text, fontSize: 19, fontWeight: '700' },
   texto: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   linha: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12, gap: 8 },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
 });

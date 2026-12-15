@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { ClipboardList, MapPin, Recycle } from 'lucide-react-native';
-import { Button, Card, ConfirmDialog, Field, Notice, Screen, Segmented } from '../components/ui';
+import { Button, ButtonRow, Card, ConfirmDialog, Field, Notice, Screen, Segmented } from '../components/ui';
 import { useSession } from '../context/SessionContext';
 import { asApiError, fieldErrors } from '../services/http';
 import { colors, radius, shadow } from '../theme';
@@ -72,10 +72,10 @@ export default function ContaScreen() {
       {contexto.tipo === 'OPERADOR' ? <Text style={styles.body}>
         {contexto.pontoIds.length ? `Pontos vinculados: ${contexto.pontoIds.join(', ')}` : 'Você ainda não tem pontos vinculados.'}
       </Text> : null}
-      <View style={styles.actions}>
+      <ButtonRow style={styles.actions}>
         <Button label="Atualizar meu acesso" variant="secondary" onPress={refresh} loading={refreshing} />
         <Button label="Sair da conta" variant="ghost" onPress={() => setConfirmLogout(true)} />
-      </View>
+      </ButtonRow>
     </Card>
     <Notice tone="info" message="Para usar outro perfil, saia desta conta e entre com as credenciais correspondentes. Seus formulários e endereços selecionados serão limpos." />
     <ConfirmDialog visible={confirmLogout} title="Sair da conta?"
@@ -144,5 +144,5 @@ const styles = StyleSheet.create({
   body: { color: colors.muted, fontSize: 15, lineHeight: 24 },
   hint: { color: colors.muted, fontSize: 13, lineHeight: 20 },
   footnote: { color: colors.muted, fontSize: 13, lineHeight: 21 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 12 },
+  actions: { marginTop: 12 },
 });

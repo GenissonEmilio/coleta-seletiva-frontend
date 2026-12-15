@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Button, Card, ConfirmDialog, Field, Notice } from './ui';
+import { Button, ButtonRow, Card, ConfirmDialog, Field, Notice } from './ui';
 import {
   acoesDisponiveis, classificarFalha, dadosReagendamento, errosDosItens, formatarDataDigitada, formatarDataHora,
   formatarHoraDigitada, instanteAgendamento, quantidadeLegivel, quantidadesEfetivas, unidadesCurtas,
@@ -198,12 +198,12 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
               onChangeText={(valor) => { setMotivo(valor); setErros((atual) => ({ ...atual, motivo: '' })); }} />
           )}
           {erroEnvio ? <Notice tone="error" message={erroEnvio} /> : null}
-          <View style={[styles.botoes, amplo && styles.botoesAmplos]}>
+          <ButtonRow>
             <Button label={textosHorario[formularioHorario].confirmar} loading={enviando}
               testID={textosHorario[formularioHorario].testID}
               onPress={formularioHorario === 'agendar' ? agendar : () => remarcar(formularioHorario)} />
             <Button label="Voltar" variant="ghost" onPress={fechar} disabled={enviando} />
-          </View>
+          </ButtonRow>
         </View>
       ) : aberta === 'concluir' ? (
         <View style={styles.formulario}>
@@ -228,13 +228,13 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
           </View>
           <Text style={styles.dica}>Use 0 para o material que não foi recolhido. Pelo menos um precisa ser maior que zero.</Text>
           {erroEnvio ? <Notice tone="error" message={erroEnvio} /> : null}
-          <View style={[styles.botoes, amplo && styles.botoesAmplos]}>
+          <ButtonRow>
             <Button label="Confirmar conclusão" onPress={concluir} loading={enviando} testID="confirmar-conclusao" />
             <Button label="Voltar" variant="ghost" onPress={fechar} disabled={enviando} />
-          </View>
+          </ButtonRow>
         </View>
       ) : (
-        <View style={[styles.botoes, amplo && styles.botoesAmplos]}>
+        <ButtonRow>
           {acoes.includes('iniciar') ? (
             <Button label="Iniciar recolhimento" onPress={() => abrir('iniciar')} disabled={enviando} />
           ) : null}
@@ -257,7 +257,7 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
           {acoes.includes('cancelar') ? (
             <Button label="Cancelar solicitação" variant="danger" onPress={() => abrir('cancelar')} disabled={enviando} />
           ) : null}
-        </View>
+        </ButtonRow>
       )}
 
       <ConfirmDialog visible={aberta === 'iniciar'} title={`Iniciar o recolhimento de ${protocolo}?`}
@@ -289,7 +289,4 @@ const styles = StyleSheet.create({
   colunaCampos: { gap: 12 },
   linhaCampos: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   campo: { flex: 1, minWidth: 170 },
-  // Celular primeiro: botões empilhados na largura toda; em telas largas, lado a lado.
-  botoes: { gap: 8 },
-  botoesAmplos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
 });

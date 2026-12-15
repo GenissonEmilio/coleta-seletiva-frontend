@@ -2,16 +2,21 @@
 // navegação escura, área de conteúdo clara, cartões menta com borda verde e botões verdes.
 // Os tons de verde foram escurecidos onde o texto branco ficava abaixo de 4,5:1.
 export const colors = {
-  background: '#f7f9fa',
+  // Fundo um pouco mais escuro que o branco dos cartões: em monitor ruim o cartão ainda se destaca.
+  background: '#eef1f3',
   surface: '#ffffff',
   text: '#16191c',
-  muted: '#5f6b76',
+  muted: '#4e5964',
   primary: '#2b8452',
   forest: '#1f6b43',
   deep: '#22392d',
   primarySoft: '#eef8f1',
   accent: '#a6dcb8',
-  border: '#e5e9ec',
+  // Linhas divisórias; contorno de cartão e de controle têm tokens próprios, mais fortes.
+  border: '#d5dbe0',
+  borderStrong: '#aab5bf',
+  borderControl: '#8794a0',
+  mint: '#d3edde',
   danger: '#c53030',
   dangerSoft: '#fdeeee',
   success: '#2b8452',
@@ -32,4 +37,4 @@ export const colors = {
 export const radius = { card: 16, control: 8, pill: 999 } as const;
 
 /** Sombra discreta dos cartões (boxShadow funciona na web e no React Native 0.76+). */
-export const shadow = { boxShadow: '0 2px 10px rgba(16, 24, 32, 0.06)' } as const;
+export const shadow = { boxShadow: '0 2px 8px rgba(16, 24, 32, 0.12)' } as const;

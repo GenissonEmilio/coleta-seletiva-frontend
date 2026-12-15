@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensio
 import type { LucideIcon } from 'lucide-react-native';
 import { ChevronDown, Clock, House, MapPin, Phone } from 'lucide-react-native';
 import {
-  Badge, Button, Card, EmptyState, Field, Grade, Notice, OptionsDialog, Pagination, PaginationSummary, Screen, Select,
+  Badge, Button, ButtonRow, Card, EmptyState, Field, Grade, Notice, OptionsDialog, Pagination, PaginationSummary, Screen, Select,
   colunasGrade,
 } from '../components/ui';
 import { useTrilha } from '../navigation/trilha';
@@ -146,14 +146,12 @@ export default function ConsultaPublicaScreen() {
         ) : draft.material ? (
           <Text style={styles.texto}>Material aceito · <Text style={styles.materialEscolhido}>{draft.material.nome}</Text></Text>
         ) : null}
-        <View style={[styles.botoesFiltro, amplo && styles.botoesFiltroAmplo]}>
-          <View style={!amplo && styles.botaoMetade}><Button label="Buscar" onPress={buscarRascunho} /></View>
-          <View style={!amplo && styles.botaoMetade}>
-            {amplo
-              ? <Button label="Limpar filtros" variant="ghost" onPress={limparFiltros} />
-              : <Button label="Mais opções" variant="secondary" onPress={() => setMaisOpcoes(true)} />}
-          </View>
-        </View>
+        <ButtonRow style={amplo ? undefined : styles.botoesFiltro}>
+          <Button label="Buscar" onPress={buscarRascunho} />
+          {amplo
+            ? <Button label="Limpar filtros" variant="ghost" onPress={limparFiltros} />
+            : <Button label="Mais opções" variant="secondary" onPress={() => setMaisOpcoes(true)} />}
+        </ButtonRow>
       </View>
     </Card>
   );
@@ -256,18 +254,18 @@ function FiltroMaterial({ selecionado, onClose, onSelect }: FiltroMaterialProps)
           ) : <EmptyState title="Nenhum material disponível" />
         ) : <ActivityIndicator color={colors.primary} accessibilityLabel="Carregando materiais públicos" />}
       <View style={styles.rodapeMaterial}>
-        <View style={styles.acoes}>
+        <ButtonRow>
           {materiais && materiais.totalPages > 1 ? <>
             <Button label="Materiais anteriores" variant="secondary" disabled={materiais.number === 0}
               onPress={() => setPagina(materiais.number - 1)} />
             <Button label="Mais materiais" variant="secondary" disabled={materiais.number + 1 >= materiais.totalPages}
               onPress={() => setPagina(materiais.number + 1)} />
           </> : null}
-        </View>
-        <View style={styles.acoes}>
+        </ButtonRow>
+        <ButtonRow>
           <Button label="Voltar à busca" variant="ghost" onPress={onClose} />
           <Button label="Todos os materiais" onPress={() => onSelect(null)} />
-        </View>
+        </ButtonRow>
       </View>
     </Card>
   );
@@ -284,7 +282,7 @@ function CartaoPonto({ ponto, onOpen }: { ponto: PontoPublicoResponse; onOpen: (
   return (
     <View style={styles.cartao}>
       <View style={styles.cartaoTopo}>
-        <View style={styles.icone}><MapPin size={20} color={colors.primary} /></View>
+        <View style={styles.icone}><MapPin size={20} color={colors.forest} /></View>
         <View style={styles.cartaoTitulo}>
           <Text accessibilityRole="header" style={styles.titulo}>{ponto.nome}</Text>
           <Text style={styles.texto}>{ponto.bairro} · {ponto.municipio}/{ponto.uf}</Text>
@@ -307,7 +305,7 @@ function CartaoPonto({ ponto, onOpen }: { ponto: PontoPublicoResponse; onOpen: (
 function BlocoInformacao({ icone: Icone, rotulo, valor }: { icone: LucideIcon; rotulo: string; valor: string }) {
   return (
     <View style={styles.bloco}>
-      <View style={styles.icone}><Icone size={20} color={colors.primary} /></View>
+      <View style={styles.icone}><Icone size={20} color={colors.forest} /></View>
       <View style={styles.cartaoTitulo}>
         <Text style={styles.blocoRotulo}>{rotulo}</Text>
         <Text style={styles.blocoValor}>{valor}</Text>
@@ -348,12 +346,12 @@ function DetalhePublico({ id, onClose, onCarregado, onSolicitar }: DetalheProps)
 
   return (
     <View style={styles.detalhe}>
-      <View style={styles.acoes}>
+      <ButtonRow>
         <Button label="Voltar à busca" variant="secondary" onPress={onClose} />
         {ponto.recolhimentoDomiciliar && onSolicitar ? (
           <Button label="Solicitar recolhimento" onPress={() => onSolicitar(ponto.id)} />
         ) : null}
-      </View>
+      </ButtonRow>
 
       <View style={styles.destaque}>
         <Ondas />
@@ -404,30 +402,27 @@ const styles = StyleSheet.create({
   rotuloCampo: { color: colors.text, fontSize: 14, fontWeight: '700' },
   seletor: {
     minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-    paddingHorizontal: 14, borderWidth: 1, borderColor: '#cfd6dc', borderRadius: radius.control,
+    paddingHorizontal: 14, borderWidth: 1, borderColor: colors.borderControl, borderRadius: radius.control,
     backgroundColor: colors.surface,
   },
   seletorAberto: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   seletorTexto: { flex: 1, color: colors.text, fontSize: 16 },
   seletorVazio: { color: colors.muted },
   materialEscolhido: { color: colors.forest, fontWeight: '800' },
-  botoesFiltro: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  botoesFiltroAmplo: { marginTop: 0 },
-  botaoMetade: { flex: 1 },
+  botoesFiltro: { marginTop: 4 },
   cabecalhoSecao: { gap: 4 },
   secaoTitulo: { color: colors.text, fontSize: 20, fontWeight: '800' },
   rodapeMaterial: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   cartao: {
     flex: 1, gap: 14, padding: 20, backgroundColor: colors.surface, borderRadius: radius.card,
-    borderWidth: 1, borderColor: colors.border, ...shadow,
+    borderWidth: 1, borderColor: colors.borderStrong, ...shadow,
   },
   cartaoTopo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cartaoTitulo: { flex: 1, minWidth: 0, gap: 2 },
   cartaoDados: { flexGrow: 1, gap: 10, alignItems: 'flex-start' },
   dado: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   icone: {
-    width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primarySoft,
+    width: 44, height: 44, borderRadius: 12, backgroundColor: colors.mint, borderWidth: 1, borderColor: colors.accent,
     alignItems: 'center', justifyContent: 'center',
   },
   detalhe: { gap: 20 },
@@ -441,7 +436,7 @@ const styles = StyleSheet.create({
   destaqueTexto: { color: '#ffffff', fontSize: 15, lineHeight: 22 },
   bloco: {
     flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: colors.surface,
-    borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, ...shadow,
+    borderRadius: radius.card, borderWidth: 1, borderColor: colors.borderStrong, ...shadow,
   },
   blocoRotulo: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   blocoValor: { color: colors.text, fontSize: 15, fontWeight: '700' },

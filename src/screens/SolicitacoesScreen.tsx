@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
-  Badge, Button, Card, EmptyState, Field, Grade, Notice, Pagination, PaginationSummary, Screen, Select, colunasGrade,
+  Badge, Button, ButtonRow, Card, EmptyState, Field, Grade, Notice, Pagination, PaginationSummary, Screen, Select, colunasGrade,
 } from '../components/ui';
 import { useTrilha } from '../navigation/trilha';
 import SolicitacaoAcoes from '../components/SolicitacaoAcoes';
@@ -188,7 +188,7 @@ function ConsultaSolicitacoes({ contexto, id, onOpen, onClose }: ConsultaProps) 
             </View>
             <Select label="Situação" value={draft.situacao} options={opcoesSituacao}
               onChange={(valor) => alterar('situacao', valor)} />
-            <View style={styles.acoes}>
+            <ButtonRow>
               <Button label="Buscar solicitações" onPress={buscar} />
               <Button label="Limpar filtros" variant="ghost" onPress={() => {
                 setDraft(vazio);
@@ -196,7 +196,7 @@ function ConsultaSolicitacoes({ contexto, id, onOpen, onClose }: ConsultaProps) 
                 setFiltros({});
                 setPagina(0);
               }} />
-            </View>
+            </ButtonRow>
           </>
         ) : null}
       </Card>
@@ -400,9 +400,9 @@ export function DetalheSolicitacao({ id, contexto, onClose, onAtualizarLista }: 
               ) : null}
             </View>
             {solicitacao.observacoes ? <Text style={styles.heroObservacao}>Observações · {solicitacao.observacoes}</Text> : null}
-            <View style={styles.acoes}>
+            <ButtonRow>
               <Button label="Atualizar detalhe" variant="secondary" onPress={atualizar} />
-            </View>
+            </ButtonRow>
           </View>
 
           {aviso ? (
@@ -461,7 +461,6 @@ const styles = StyleSheet.create({
   campos: { gap: 12 },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   coluna: { flex: 1, minWidth: 170 },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   aviso: { gap: 8 },
   pilha: { gap: 16 },
   cabecalhoFiltros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, justifyContent: 'space-between' },

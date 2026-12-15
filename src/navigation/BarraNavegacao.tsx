@@ -1,8 +1,9 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import type { LucideIcon } from 'lucide-react-native';
-import { ChevronLeft, Recycle } from 'lucide-react-native';
+import { ChevronLeft, Recycle, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { ReactNode } from 'react';
+import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme';
 
@@ -11,7 +12,9 @@ type Props = BottomTabBarProps & {
   ocultas: ReadonlySet<string>;
   rotulos: Record<string, string>;
   icones: Record<string, LucideIcon>;
-  tamanhoRotulo: number;
+  /** Celular: a gaveta do menu hambúrguer, aberta pelo botão do cabeçalho. */
+  menuAberto: boolean;
+  fecharMenu: () => void;
 };
 
 /** Marca do app: usada no topo da barra lateral e no cabeçalho do celular. Recolhida, só o símbolo. */
@@ -61,17 +64,68 @@ function BotaoRecolher({ recolhido, alternar, progresso }: {
   );
 }
 
+/**
+ * Gaveta do menu hambúrguer no celular: desliza da esquerda sobre um véu escuro.
+ * Fecha pelo X, tocando fora, pelo botão Voltar do Android ou ao escolher um destino.
+ */
+function Gaveta({ aberta, fechar, itens, rodape }: {
+  aberta: boolean; fechar: () => void; itens: ReactNode; rodape: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const largura = Math.min(300, Math.round(width * 0.84));
+  const progresso = useRef(new Animated.Value(0)).current;
+  // Continua montada durante a animação de saída e some só no fim.
+  const [montada, setMontada] = useState(aberta);
+
+  useEffect(() => {
+    if (aberta) setMontada(true);
+    const animacao = Animated.timing(progresso, {
+      toValue: aberta ? 1 : 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web',
+    });
+    animacao.start(({ finished }) => { if (finished && !aberta) setMontada(false); });
+    return () => animacao.stop();
+  }, [aberta, progresso]);
+
+  if (!montada) return null;
+  const translateX = progresso.interpolate({ inputRange: [0, 1], outputRange: [-largura, 0] });
+
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={fechar} statusBarTranslucent>
+      <View style={styles.gavetaFundo}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.veu, { opacity: progresso }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar menu" />
+        </Animated.View>
+        <Animated.View accessibilityViewIsModal aria-label="Menu" style={[styles.gaveta, {
+          width: largura, paddingTop: insets.top + 14, paddingBottom: Math.max(insets.bottom, 16), transform: [{ translateX }],
+        }]}>
+          <View style={styles.gavetaTopo}>
+            <Marca />
+            <Pressable onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar menu"
+              style={({ pressed }) => [styles.gavetaFechar, pressed && styles.pressionado]}>
+              <X size={22} color={colors.navText} />
+            </Pressable>
+          </View>
+          <View accessibilityRole="tablist" style={styles.lista}>{itens}</View>
+          <View style={styles.espaco} />
+          <View style={styles.rodape}>{rodape}</View>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
 const larguraAberta = 248;
 const larguraRecolhida = 82;
 
 /**
  * Navegação no estilo da referência: barra lateral escura em altura total no desktop
- * e barra inferior escura no celular. Rotas ocultas continuam acessíveis pelos botões das telas.
+ * e, no celular, a mesma lista numa gaveta (menu hambúrguer). Rotas ocultas continuam
+ * acessíveis pelos botões das telas.
  */
 export default function BarraNavegacao({
-  state, descriptors, navigation, lateral, ocultas, rotulos, icones, tamanhoRotulo,
+  state, descriptors, navigation, lateral, ocultas, rotulos, icones, menuAberto, fecharMenu,
 }: Props) {
-  const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [recolhido, setRecolhido] = useState(lerRecolhido);
   // Os nomes continuam na tela durante a animação de recolher e somem só no fim.
@@ -90,8 +144,8 @@ export default function BarraNavegacao({
   const largura = progresso.interpolate({ inputRange: [0, 1], outputRange: [larguraRecolhida, larguraAberta] });
   const opacidadeRotulo = progresso.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0, 1] });
   const visiveis = state.routes.filter((rota) => !ocultas.has(rota.name));
-  const principais = lateral ? visiveis.filter((rota) => rota.name !== 'Conta') : visiveis;
-  const rodape = lateral ? visiveis.filter((rota) => rota.name === 'Conta') : [];
+  const principais = visiveis.filter((rota) => rota.name !== 'Conta');
+  const rodape = visiveis.filter((rota) => rota.name === 'Conta');
 
   const [sobreItem, setSobreItem] = useState<string | null>(null);
 
@@ -99,10 +153,17 @@ export default function BarraNavegacao({
     const ativo = state.routes[state.index]?.key === rota.key;
     const rotulo = descriptors[rota.key]?.options.title ?? rotulos[rota.name] ?? rota.name;
     const Icone = icones[rota.name];
-    const cor = ativo ? colors.navAccent : lateral ? colors.navMuted : colors.navMuted;
+    const cor = ativo ? colors.navAccent : colors.navMuted;
     const abrir = () => {
+      if (!lateral) fecharMenu();
       const evento = navigation.emit({ type: 'tabPress', target: rota.key, canPreventDefault: true });
-      if (!ativo && !evento.defaultPrevented) navigation.navigate(rota.name, rota.params);
+      if (evento.defaultPrevented) return;
+      // O menu sempre abre a tela na lista: zera o que estava aberto (ponto ou solicitação) e,
+      // se a tela já está ativa, só age quando há um detalhe aberto para fechar.
+      const parametros = rota.params ?? {};
+      const detalheAberto = Object.values(parametros).some((valor) => valor !== undefined);
+      const limpos = Object.fromEntries(Object.keys(parametros).map((chave) => [chave, undefined]));
+      if (!ativo || detalheAberto) navigation.navigate(rota.name, limpos);
     };
 
     return (
@@ -110,20 +171,16 @@ export default function BarraNavegacao({
         onHoverIn={() => setSobreItem(rota.key)} onHoverOut={() => setSobreItem((atual) => atual === rota.key ? null : atual)}
         accessibilityLabel={`Navegar para ${rotulos[rota.name] ?? rotulo}`}
         style={({ pressed }) => [
-          lateral ? styles.itemLateral : styles.itemInferior,
-          lateral && ativo && styles.itemLateralAtivo,
+          lateral ? styles.itemLateral : styles.itemGaveta,
+          ativo && styles.itemLateralAtivo,
           pressed && styles.pressionado,
         ]}>
-        {lateral && ativo ? <View style={styles.marcador} /> : null}
-        <View style={!lateral && ativo ? styles.iconeAtivoInferior : undefined}>
-          {Icone ? <Icone size={lateral ? 22 : 21} color={cor} strokeWidth={ativo ? 2.4 : 2} /> : null}
-        </View>
+        {ativo ? <View style={styles.marcador} /> : null}
+        {Icone ? <Icone size={22} color={cor} strokeWidth={ativo ? 2.4 : 2} /> : null}
         {soIcones ? null : (
-          <Animated.View style={lateral ? [styles.rotuloCaixa, { opacity: opacidadeRotulo }] : undefined}>
+          <Animated.View style={[styles.rotuloCaixa, lateral && { opacity: opacidadeRotulo }]}>
             <Text numberOfLines={1} style={[
-              lateral ? styles.rotuloLateral : [styles.rotuloInferior, { fontSize: tamanhoRotulo }],
-              { color: ativo ? colors.navAccent : lateral ? colors.navText : colors.navMuted },
-              ativo && styles.rotuloAtivo,
+              styles.rotuloLateral, { color: ativo ? colors.navAccent : colors.navText }, ativo && styles.rotuloAtivo,
             ]}>{rotulo}</Text>
           </Animated.View>
         )}
@@ -150,11 +207,7 @@ export default function BarraNavegacao({
     );
   }
 
-  return (
-    <View accessibilityRole="tablist" style={[styles.inferior, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      {principais.map(item)}
-    </View>
-  );
+  return <Gaveta aberta={menuAberto} fechar={fecharMenu} itens={principais.map(item)} rodape={rodape.map(item)} />;
 }
 
 const styles = StyleSheet.create({
@@ -193,9 +246,17 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 4, backgroundColor: colors.navAccent },
   rotuloLateral: { fontSize: 16, fontWeight: '600' },
   rotuloAtivo: { fontWeight: '800' },
-  inferior: { flexDirection: 'row', backgroundColor: colors.nav, paddingTop: 8, paddingHorizontal: 4 },
-  itemInferior: { flex: 1, minWidth: 0, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  iconeAtivoInferior: { backgroundColor: colors.navActive, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 3 },
-  rotuloInferior: { fontWeight: '600', textAlign: 'center' },
+  gavetaFundo: { flex: 1 },
+  veu: { backgroundColor: 'rgba(10, 14, 12, 0.55)' },
+  gaveta: {
+    position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: colors.nav,
+    borderTopRightRadius: 20, borderBottomRightRadius: 20, boxShadow: '6px 0 24px rgba(0, 0, 0, 0.3)',
+  },
+  gavetaTopo: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingLeft: 21, paddingRight: 12, marginBottom: 20,
+  },
+  gavetaFechar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  itemGaveta: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 30, paddingRight: 16 },
   pressionado: { opacity: 0.75 },
 });

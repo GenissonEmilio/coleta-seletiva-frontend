@@ -28,6 +28,9 @@ serviços por recurso em `src/services`, tipos em `src/types` e sessão em
 - `Card`: `children`, `style?:StyleProp<ViewStyle>`.
 - `Button`: `label`, `onPress`, `variant?:primary|secondary|danger|ghost`,
   `disabled?`, `loading?`, `accessibilityLabel?`, `testID?`.
+- `ButtonRow`: `children` (os botões), `end?`, `style?`. Agrupa botões. No celular, divide a
+  linha em partes iguais e empilha quando o rótulo mais longo não cabe lado a lado; em telas
+  largas, cada botão tem a largura do texto e `end` alinha à direita.
 - `Field`: `label`, `required?`, `error?` e propriedades de `TextInput`.
 - `Select`: `label`, `value`, `options:{label,value}[]`, `onChange(value)`,
   `required?`, `error?`, `disabled?`.

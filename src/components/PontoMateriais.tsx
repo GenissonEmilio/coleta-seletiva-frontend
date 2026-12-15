@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, PaginationSummary, Select } from './ui';
+import { Button, ButtonRow, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, PaginationSummary, Select } from './ui';
 import { asApiError, fieldErrors } from '../services/http';
 import { materiaisService } from '../services/materiais';
 import { pontoMateriaisService } from '../services/pontoMateriais';
@@ -223,7 +223,7 @@ export default function PontoMateriais({ pontoId, nomePonto, onClose }: Props) {
             setErroAcao('');
             setErros((atuais) => ({ ...atuais, observacoes: '' }));
           }} />
-        <View style={styles.acoes}>
+        <ButtonRow>
           <Button label="Salvar vínculo" onPress={salvar} loading={enviando}
             disabled={enviando || (associando && !catalogo?.content.length)} />
           <Button label="Cancelar" variant="ghost" disabled={enviando} onPress={() => {
@@ -231,7 +231,7 @@ export default function PontoMateriais({ pontoId, nomePonto, onClose }: Props) {
             setErroAcao('');
             setErros({});
           }} />
-        </View>
+        </ButtonRow>
       </Card>
     );
   }
@@ -240,10 +240,10 @@ export default function PontoMateriais({ pontoId, nomePonto, onClose }: Props) {
     <Card>
       <Text accessibilityRole="header" style={styles.titulo}>Materiais aceitos</Text>
       <Text style={styles.texto}>{nomePonto}</Text>
-      <View style={styles.acoes}>
+      <ButtonRow>
         <Button label="Associar material" disabled={enviando} onPress={() => abrirFormulario()} />
         <Button label="Voltar ao ponto" variant="ghost" disabled={enviando} onPress={onClose} />
-      </View>
+      </ButtonRow>
       {sucesso ? <Notice tone="success" message={sucesso} /> : null}
       {erroAcao ? <Notice tone="error" message={erroAcao} /> : null}
 
@@ -267,12 +267,12 @@ export default function PontoMateriais({ pontoId, nomePonto, onClose }: Props) {
                   : `Limite por solicitação · ${limiteLegivel(vinculo.limitePorSolicitacao)} ${unidades[vinculo.unidade]}`
               }</Text>
               {vinculo.observacoes ? <Text style={styles.texto}>{vinculo.observacoes}</Text> : null}
-              <View style={styles.acoes}>
+              <ButtonRow>
                 <Button label="Editar" accessibilityLabel={`Editar vínculo de ${vinculo.nomeMaterial}`}
                   variant="secondary" disabled={enviando} onPress={() => abrirFormulario(vinculo)} />
                 <Button label="Remover" accessibilityLabel={`Remover vínculo de ${vinculo.nomeMaterial}`}
                   variant="danger" disabled={enviando} onPress={() => setRemocao(vinculo)} />
-              </View>
+              </ButtonRow>
             </View>
           ))}
         </View>
@@ -303,5 +303,4 @@ const styles = StyleSheet.create({
   rotulo: { color: colors.text, fontSize: 15, fontWeight: '700' },
   texto: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   linha: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 12, gap: 8 },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
 });

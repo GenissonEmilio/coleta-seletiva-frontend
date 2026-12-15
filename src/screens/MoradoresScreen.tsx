@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import {
-  Button, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, PaginationSummary, Screen,
+  Button, ButtonRow, Card, ConfirmDialog, EmptyState, Field, Notice, Pagination, PaginationSummary, Screen,
 } from '../components/ui';
 import { useSession } from '../context/SessionContext';
 import { enderecosService } from '../services/enderecos';
@@ -104,10 +104,10 @@ function MoradorForm({ morador, onSave, onCancel }: {
       <Field label="Telefone" placeholder="(79) 99999-9999" value={telefone} onChangeText={setTelefone}
         maxLength={20} editable={!saving} error={errors.telefone} keyboardType="phone-pad" />
       {error && <Notice tone="error" message={error.message} />}
-      <View style={styles.actions}>
+      <ButtonRow>
         <Button label={morador ? 'Salvar alterações' : 'Cadastrar'} onPress={submit} loading={saving} />
         <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={saving} />
-      </View>
+      </ButtonRow>
     </Card>
   );
 }
@@ -203,10 +203,10 @@ function EnderecoForm({ moradorId, endereco, onSave, onCancel }: {
       <Field label="Complemento" placeholder="Ex.: Apto 101, bloco B" value={draft.complemento ?? ''} maxLength={80}
         onChangeText={(value) => setField('complemento', value)} editable={!saving} error={errors.complemento} />
       {error && <Notice tone="error" message={error.message} />}
-      <View style={styles.actions}>
+      <ButtonRow>
         <Button label={endereco ? 'Salvar alterações' : 'Cadastrar endereço'} loading={saving} onPress={submit} />
         <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={saving} />
-      </View>
+      </ButtonRow>
     </Card>
   );
 }
@@ -297,13 +297,13 @@ function Enderecos({ moradorId }: { moradorId: number }) {
             </Text>
             {!endereco.ativo && <Text style={styles.muted}>Endereço inativo</Text>}
             {!editing && (
-              <View style={styles.actions}>
+              <ButtonRow>
                 <Button label="Editar" variant="secondary" accessibilityLabel={`Editar ${enderecoResumo(endereco)}`}
                   onPress={() => { setFeedback(null); setEditing(endereco); }} />
                 {canSelect && endereco.ativo && !selected && (
                   <Button label="Selecionar endereço" onPress={() => select(endereco)} />
                 )}
-              </View>
+              </ButtonRow>
             )}
             {selected && <Text style={styles.active}>Selecionado</Text>}
           </Card>
@@ -350,14 +350,14 @@ function MoradorDetails({ morador, admin }: { morador: MoradorResponse; admin: b
         <Text style={styles.body}>{profile.email}</Text>
         {profile.telefone && <Text style={styles.body}>{profile.telefone}</Text>}
         {!editing && (
-          <View style={styles.actions}>
+          <ButtonRow>
             <Button label="Editar dados" variant="secondary" disabled={saving}
               onPress={() => { setFeedback(null); setEditing(true); }} />
             {admin && (
               <Button label={situacao} variant={profile.ativo ? 'danger' : 'secondary'} loading={saving}
                 onPress={() => { setFeedback(null); setConfirm(true); }} />
             )}
-          </View>
+          </ButtonRow>
         )}
       </Card>
       {editing && (
@@ -463,9 +463,9 @@ export default function MoradoresScreen() {
                 setSearchError(undefined);
               }} keyboardType="number-pad" returnKeyType="search" onSubmitEditing={submitSearch}
                 error={searchError} />
-              <View style={styles.actions}>
+              <ButtonRow>
                 <Button label="Buscar morador" onPress={submitSearch} />
-              </View>
+              </ButtonRow>
             </Card>
             {lookup && <MoradorLookup key={`${lookup.id}-${lookup.version}`} id={lookup.id} admin />}
           </>
@@ -483,7 +483,6 @@ const styles = StyleSheet.create({
   active: { color: colors.success, fontSize: 14, fontWeight: '700' },
   addressTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
   flexText: { flexShrink: 1 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sectionHeader: {
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8,
   },

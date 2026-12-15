@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import type { NavigationProp } from '@react-navigation/native';
-import { ChevronRight, CircleUser, House } from 'lucide-react-native';
+import { ChevronRight, CircleUser, House, Menu } from 'lucide-react-native';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../context/SessionContext';
@@ -16,6 +16,8 @@ type Props = {
   rotulo: string;
   navigation: NavigationProp<RootTabs>;
   desktop: boolean;
+  /** Celular: abre a gaveta do menu hambúrguer. */
+  abrirMenu: () => void;
 };
 
 const perfis = { ADMINISTRADOR: 'Administrador', MORADOR: 'Morador', OPERADOR: 'Operador' } as const;
@@ -28,7 +30,7 @@ function iniciais(nome: string) {
 function AtalhoConta({ navigation, compacto }: { navigation: NavigationProp<RootTabs>; compacto: boolean }) {
   const { contexto } = useSession();
   return (
-    <Pressable onPress={() => navigation.navigate('Conta')} style={styles.atalho}
+    <Pressable onPress={() => navigation.navigate('Conta')} style={styles.atalho} hitSlop={compacto ? 4 : 0}
       accessibilityRole="button" accessibilityLabel={contexto ? `Abrir a conta de ${contexto.nome}` : 'Acessar a área da conta'}>
       {contexto && !compacto ? (
         <View style={styles.atalhoTexto}>
@@ -93,9 +95,9 @@ function CaminhoDePao({ passos }: { passos: Passo[] }) {
 
 /**
  * Cabeçalho fixo de todas as telas. No desktop, caminho de pão e acesso à conta; no celular,
- * a marca na faixa escura e, logo abaixo, só o nome da tela atual.
+ * menu hambúrguer e marca na faixa escura e, logo abaixo, só o nome da tela atual (menos na Início).
  */
-export default function Cabecalho({ rota, rotulo, navigation, desktop }: Props) {
+export default function Cabecalho({ rota, rotulo, navigation, desktop, abrirMenu }: Props) {
   const insets = useSafeAreaInsets();
   const publicados = usePassosDaRota(rota);
   const passos: Passo[] = rota === 'Inicio'
@@ -114,14 +116,23 @@ export default function Cabecalho({ rota, rotulo, navigation, desktop }: Props) 
   return (
     <View>
       <View style={[styles.celular, { paddingTop: insets.top + 10 }]}>
-        <Marca />
+        <View style={styles.inicioCelular}>
+          <Pressable onPress={abrirMenu} accessibilityRole="button" accessibilityLabel="Abrir menu"
+            style={({ pressed }) => [styles.hamburguer, pressed && styles.pressionado]}>
+            <Menu size={24} color={colors.navAccent} strokeWidth={2.4} />
+          </Pressable>
+          <Marca />
+        </View>
         <AtalhoConta navigation={navigation} compacto />
       </View>
-      <View style={styles.faixaTitulo}>
-        <Text accessibilityRole="header" testID="titulo-da-tela" style={styles.tituloCelular} numberOfLines={1}>
-          {passos[passos.length - 1]?.rotulo}
-        </Text>
-      </View>
+      {/* A Início já abre com o próprio título; a faixa só repetiria o nome. */}
+      {rota === 'Inicio' ? null : (
+        <View style={styles.faixaTitulo}>
+          <Text accessibilityRole="header" testID="titulo-da-tela" style={styles.tituloCelular} numberOfLines={1}>
+            {passos[passos.length - 1]?.rotulo}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -134,6 +145,10 @@ const styles = StyleSheet.create({
   celular: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 16, paddingBottom: 10, backgroundColor: colors.nav,
+  },
+  inicioCelular: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  hamburguer: {
+    width: 44, height: 44, marginLeft: -6, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
   },
   // No celular não há espaço para o caminho inteiro: mostra só onde a pessoa está.
   faixaTitulo: {

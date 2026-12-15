@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
-import { Button, Card, Field, Notice } from './ui';
+import { Button, ButtonRow, Card, Field, Notice } from './ui';
 import { colors } from '../theme';
 import type { PontoRequest, PontoResponse } from '../types/ponto';
 
@@ -92,10 +92,10 @@ export default function PontoForm({ ponto, enviando, erro, erros, onChange, onSa
           onValueChange={(valor) => alterar('recolhimentoDomiciliar', valor)} trackColor={{ true: colors.primary }} />
       </View>
       {erros.recolhimentoDomiciliar ? <Notice tone="error" message={erros.recolhimentoDomiciliar} /> : null}
-      <View style={styles.acoes}>
+      <ButtonRow>
         <Button label="Salvar ponto" onPress={salvar} loading={enviando} disabled={enviando} />
         <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={enviando} />
-      </View>
+      </ButtonRow>
     </Card>
   );
 }
@@ -107,5 +107,4 @@ const styles = StyleSheet.create({
   campo: { paddingBottom: 12, minWidth: 0 },
   coluna: { flexBasis: '46%', flexGrow: 1 },
   switch: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4 },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { Children, isValidElement, useId, useRef, useState } from 'react';
 import type { ComponentRef, ReactNode } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
@@ -29,7 +29,7 @@ export function Screen({ title, subtitle, action, children }: ScreenProps) {
             </Text>
             {subtitle ? <Text style={styles.body}>{subtitle}</Text> : null}
           </View>
-          {action ? <View style={styles.screenAction}>{action}</View> : null}
+          {action ? <View style={[styles.screenAction, compact && styles.screenActionCompact]}>{action}</View> : null}
         </View>
         {children}
       </View>
@@ -88,9 +88,9 @@ type ButtonProps = {
 
 const buttonColors = {
   primary: { backgroundColor: colors.primary, borderColor: colors.primary, text: colors.surface },
-  secondary: { backgroundColor: colors.surface, borderColor: colors.accent, text: colors.forest },
+  secondary: { backgroundColor: colors.surface, borderColor: colors.primary, text: colors.forest },
   danger: { backgroundColor: colors.danger, borderColor: colors.danger, text: colors.surface },
-  ghost: { backgroundColor: 'transparent', borderColor: '#cfd6dc', text: colors.forest },
+  ghost: { backgroundColor: 'transparent', borderColor: colors.borderControl, text: colors.forest },
 };
 
 // Cor ao passar o mouse (web): mais escura no botão cheio, verde-claro nos de contorno.
@@ -108,6 +108,8 @@ export const transicao = Platform.select<ViewStyle>({
 });
 
 export function Button({ label, onPress, variant = 'primary', disabled, loading, accessibilityLabel, testID }: ButtonProps) {
+  const { width } = useWindowDimensions();
+  const estreito = width < 340;
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const unavailable = Boolean(disabled || loading);
@@ -127,14 +129,42 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
       onHoverOut={() => setHovered(false)}
       testID={testID}
       style={({ pressed }) => [
-        styles.button, transicao, palette, hovered && !unavailable && buttonHoverColors[variant],
+        styles.button, estreito && styles.buttonEstreito, transicao, palette, hovered && !unavailable && buttonHoverColors[variant],
         pressed && styles.pressed, unavailable && !loading && styles.disabled,
         focused && styles.buttonFocused,
       ]}
     >
       {loading ? <ActivityIndicator size="small" color={text} accessible={false} /> : null}
-      <Text style={[styles.buttonLabel, { color: text }]}>{label}</Text>
+      <Text style={[styles.buttonLabel, estreito && styles.buttonLabelEstreito, { color: text }]}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** Estimativa da largura de um botão pelo rótulo (fonte 15 em negrito mais o preenchimento). */
+function larguraDoBotao(rotulo: string) {
+  return Math.ceil(rotulo.length * 8.4) + 38;
+}
+
+type ButtonRowProps = { children: ReactNode; /** Em telas largas, alinha os botões à direita (rodapé de diálogo). */ end?: boolean; style?: StyleProp<ViewStyle> };
+
+/**
+ * Grupo de botões. No celular, os botões da mesma linha têm largura igual e preenchem a linha; quando
+ * o rótulo mais longo não cabe lado a lado, cada botão ocupa uma linha inteira. O texto nunca quebra
+ * em duas linhas. Em telas largas, cada botão tem a largura do próprio texto.
+ */
+export function ButtonRow({ children, end, style }: ButtonRowProps) {
+  const { width } = useWindowDimensions();
+  const compact = width < 640;
+  const itens = Children.toArray(children);
+  const rotulos = itens.map((item) => (isValidElement<{ label?: string }>(item) ? item.props.label : undefined));
+  const base = Math.max(0, ...rotulos.map((rotulo) => (typeof rotulo === 'string' ? larguraDoBotao(rotulo) : 0)));
+
+  return (
+    <View style={[styles.buttonRow, end && !compact && styles.buttonRowEnd, style]}>
+      {itens.map((item, indice) => (compact && rotulos[indice] !== undefined && isValidElement(item)
+        ? <View key={item.key ?? indice} style={{ flexGrow: 1, flexShrink: 1, flexBasis: base, minWidth: 0, maxWidth: '100%' }}>{item}</View>
+        : item))}
+    </View>
   );
 }
 
@@ -209,6 +239,9 @@ export function Select<Value extends string | number>({
   const [focused, setFocused] = useState<Value | null>(null);
   const optionRefs = useRef(new Map<Value, ComponentRef<typeof Pressable>>());
   const selectedIndex = options.findIndex((option) => option.value === value);
+  const { width } = useWindowDimensions();
+  // No celular, as opções da mesma linha têm largura igual (rótulo mais longo, bolinha e margens).
+  const baseOpcao = Math.max(...options.map((option) => option.label.length)) * 8.4 + 76;
   const labelId = `${id}-label`;
   const errorId = `${id}-error`;
   const webAccessibility = Platform.OS === 'web' ? {
@@ -272,7 +305,8 @@ export function Select<Value extends string | number>({
               aria-checked={checked}
               aria-disabled={disabled}
               style={({ pressed }) => [
-                styles.option, checked && styles.optionChecked, error && styles.invalid,
+                styles.option, width < 640 && { flexGrow: 1, flexBasis: baseOpcao },
+                checked && styles.optionChecked, error && styles.invalid,
                 focused === option.value && styles.inputFocused, pressed && styles.pressed,
                 disabled && styles.inputDisabled,
               ]}
@@ -310,7 +344,7 @@ const badgeColors: Record<BadgeTone, { backgroundColor: string; text: string }> 
   progress: { backgroundColor: colors.primarySoft, text: colors.forest },
   success: { backgroundColor: colors.primary, text: colors.surface },
   danger: { backgroundColor: colors.dangerSoft, text: colors.danger },
-  neutral: { backgroundColor: '#eeeee8', text: colors.muted },
+  neutral: { backgroundColor: '#dfe2d8', text: '#3f4953' },
 };
 
 /** Selo curto de estado: fundo colorido com texto (a cor nunca é a única pista). */
@@ -364,6 +398,8 @@ type SegmentedProps<Value extends string | number> = {
 
 /** Opções lado a lado numa única linha, como abas. Para poucas opções curtas. */
 export function Segmented<Value extends string | number>({ label, value, options, onChange, disabled, fill }: SegmentedProps<Value>) {
+  const { width } = useWindowDimensions();
+  const alto = width < 640 ? styles.segmentAlto : undefined;
   return (
     <View accessibilityRole="radiogroup" aria-label={label} style={[styles.segmented, fill && styles.segmentedFill]}>
       {options.map((option) => {
@@ -371,7 +407,7 @@ export function Segmented<Value extends string | number>({ label, value, options
         return (
           <Pressable key={String(option.value)} accessibilityRole="radio" aria-checked={selected}
             accessibilityLabel={option.label} disabled={disabled} onPress={() => onChange(option.value)}
-            style={[styles.segment, transicao, fill && styles.segmentFill, selected && styles.segmentSelected]}>
+            style={[styles.segment, alto, transicao, fill && styles.segmentFill, selected && styles.segmentSelected]}>
             <Text numberOfLines={1} style={[styles.segmentText, selected && styles.segmentTextSelected]}>{option.label}</Text>
           </Pressable>
         );
@@ -400,6 +436,8 @@ function paginaAtual(page: number, totalPages: number) {
 /** Topo da lista: total de resultados, página atual e quantos itens mostrar por página. */
 export function PaginationSummary({ page, size, totalPages, totalElements, loading, onSizeChange }: PaginationSummaryProps) {
   const currentPage = paginaAtual(page, totalPages);
+  const { width } = useWindowDimensions();
+  const compact = width < 640;
   return (
     <View style={styles.paginationSummary}>
       <Text accessibilityLiveRegion="polite" style={styles.paginationTotal}>
@@ -407,9 +445,9 @@ export function PaginationSummary({ page, size, totalPages, totalElements, loadi
         {` ${totalElements === 1 ? 'resultado' : 'resultados'}`}
         {totalPages > 1 ? ` · página ${currentPage + 1} de ${totalPages}` : ''}
       </Text>
-      <View style={styles.pageSize}>
+      <View style={compact ? styles.pageSizeCompact : styles.pageSize}>
         <Text style={styles.pageSizeLabel}>Itens por página</Text>
-        <Segmented label="Itens por página" value={size} disabled={loading} onChange={onSizeChange}
+        <Segmented label="Itens por página" value={size} disabled={loading} onChange={onSizeChange} fill={compact}
           options={pageSizes.map((value) => ({ label: String(value), value }))} />
       </View>
     </View>
@@ -426,17 +464,29 @@ type PaginationProps = Partial<PaginationSummaryProps> & {
 
 /** Rodapé da lista: só Anterior e Próxima. Com uma página só, não aparece. */
 export function Pagination({ page, totalPages, loading, onPageChange }: PaginationProps) {
+  const { width } = useWindowDimensions();
   if (totalPages <= 1) return null;
   const currentPage = paginaAtual(page, totalPages);
-  return (
-    <View style={styles.pagination}>
-      <Button label="Anterior" variant="secondary" disabled={loading || currentPage === 0}
-        onPress={() => onPageChange(currentPage - 1)} />
-      <Text style={styles.body}>{currentPage + 1} de {totalPages}</Text>
-      <Button label="Próxima" variant="secondary" disabled={loading || currentPage >= totalPages - 1}
-        onPress={() => onPageChange(currentPage + 1)} />
-    </View>
+  const anterior = (
+    <Button label="Anterior" variant="secondary" disabled={loading || currentPage === 0}
+      onPress={() => onPageChange(currentPage - 1)} />
   );
+  const proxima = (
+    <Button label="Próxima" variant="secondary" disabled={loading || currentPage >= totalPages - 1}
+      onPress={() => onPageChange(currentPage + 1)} />
+  );
+  const posicao = <Text style={[styles.body, styles.paginationPosicao]}>{currentPage + 1} de {totalPages}</Text>;
+
+  // Celular: a posição em cima e os dois botões embaixo, de largura igual.
+  if (width < 640) {
+    return (
+      <View style={styles.paginationCompact}>
+        {posicao}
+        <ButtonRow>{anterior}{proxima}</ButtonRow>
+      </View>
+    );
+  }
+  return <View style={styles.pagination}>{anterior}{posicao}{proxima}</View>;
 }
 
 export type Opcao = { label: string; description?: string; onPress: () => void };
@@ -524,7 +574,7 @@ function OpenConfirmDialog({
               <Field label="Motivo" placeholder="Explique o motivo em poucas palavras" required multiline value={reason} onChangeText={setReason} editable={!loading} />
             ) : null}
             {error ? <Notice tone="error" message={error} /> : null}
-            <View style={styles.dialogActions}>
+            <ButtonRow end>
               <Button label={cancelLabel} onPress={cancel} variant="ghost" disabled={loading} />
               <Button
                 label={confirmLabel}
@@ -535,7 +585,7 @@ function OpenConfirmDialog({
                 loading={loading}
                 disabled={reasonRequired && !trimmedReason}
               />
-            </View>
+            </ButtonRow>
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -554,18 +604,22 @@ const styles = StyleSheet.create({
   screenHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 },
   screenHeading: { flexGrow: 1, flexBasis: 240, gap: 6 },
   screenAction: { maxWidth: '100%' },
+  screenActionCompact: { width: '100%' },
   title: { color: colors.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.8, lineHeight: 34 },
   titleWide: { fontSize: 38, lineHeight: 44, letterSpacing: -1.2 },
   heading: { color: colors.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
   body: { color: colors.muted, fontSize: 15, lineHeight: 23 },
   card: {
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.card,
     padding: 20, gap: 14, ...shadow,
   },
   button: {
     minHeight: 46, maxWidth: '100%', paddingHorizontal: 18, paddingVertical: 10, borderWidth: 1,
     borderRadius: radius.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
+  // Celulares muito estreitos (dobráveis fechados): menos preenchimento para o rótulo caber numa linha.
+  buttonEstreito: { paddingHorizontal: 12 },
+  buttonLabelEstreito: { fontSize: 14 },
   buttonFocused: { outlineColor: colors.forest, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2 },
   buttonLabel: { flexShrink: 1, textAlign: 'center', fontSize: 15, fontWeight: '700', letterSpacing: 0.1 },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
@@ -575,7 +629,7 @@ const styles = StyleSheet.create({
   required: { color: colors.danger },
   input: {
     width: '100%', minHeight: 48, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1,
-    borderColor: '#cfd6dc', borderRadius: radius.control, color: colors.text, backgroundColor: colors.surface, fontSize: 16,
+    borderColor: colors.borderControl, borderRadius: radius.control, color: colors.text, backgroundColor: colors.surface, fontSize: 16,
   },
   inputDisabled: { backgroundColor: colors.background, color: colors.muted },
   inputFocused: { borderColor: colors.primary, outlineColor: colors.accent, outlineStyle: 'solid', outlineWidth: 3 },
@@ -584,7 +638,7 @@ const styles = StyleSheet.create({
   error: { color: colors.danger, fontSize: 14, lineHeight: 20, fontWeight: '600' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   option: {
-    minHeight: 44, maxWidth: '100%', borderWidth: 1, borderColor: '#cfd6dc', borderRadius: radius.control,
+    minHeight: 44, maxWidth: '100%', borderWidth: 1, borderColor: colors.borderControl, borderRadius: radius.control,
     backgroundColor: colors.surface, paddingHorizontal: 14, paddingVertical: 8,
     flexDirection: 'row', alignItems: 'center', gap: 8,
   },
@@ -609,7 +663,7 @@ const styles = StyleSheet.create({
   badgeLabel: { fontSize: 13, fontWeight: '700' },
   empty: {
     minHeight: 144, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 20,
-    borderWidth: 1, borderStyle: 'dashed', borderColor: '#cfd6dc', borderRadius: radius.card, backgroundColor: colors.background,
+    borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, borderRadius: radius.card, backgroundColor: colors.background,
   },
   centered: { textAlign: 'center' },
   pagination: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, paddingVertical: 4 },
@@ -619,14 +673,18 @@ const styles = StyleSheet.create({
   paginationTotal: { color: colors.muted, fontSize: 15 },
   paginationNumber: { color: colors.text, fontSize: 18, fontWeight: '800' },
   pageSize: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pageSizeCompact: { width: '100%', gap: 6 },
+  paginationCompact: { gap: 10, paddingVertical: 4 },
+  paginationPosicao: { textAlign: 'center' },
   pageSizeLabel: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   segmented: {
     flexDirection: 'row', padding: 3, gap: 2, borderRadius: radius.control + 2,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderControl,
   },
   segmentedFill: { alignSelf: 'stretch' },
   segmentFill: { flex: 1, minHeight: 44 },
   segment: { minWidth: 44, minHeight: 36, paddingHorizontal: 10, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  segmentAlto: { minHeight: 44 },
   segmentSelected: { backgroundColor: colors.primary },
   segmentText: { color: colors.text, fontSize: 14, fontWeight: '700' },
   segmentTextSelected: { color: '#ffffff' },
@@ -637,12 +695,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   menuOption: {
-    gap: 4, padding: 16, borderRadius: radius.control, borderWidth: 1, borderColor: colors.border,
+    gap: 4, padding: 16, borderRadius: radius.control, borderWidth: 1, borderColor: colors.borderControl,
     backgroundColor: colors.surface,
   },
   menuOptionLabel: { color: colors.forest, fontSize: 16, fontWeight: '700' },
   menuOptionDescription: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   dialogScroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
   dialog: { width: '100%', maxWidth: 480, gap: 16, borderRadius: radius.card, padding: 24 },
-  dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
+  buttonRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  buttonRowEnd: { justifyContent: 'flex-end' },
 });

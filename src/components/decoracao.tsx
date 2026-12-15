@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { ArrowRight, FileText, GlassWater, Milk, Wrench } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { colors } from '../theme';
 import { transicao } from './ui';
@@ -116,13 +116,14 @@ export function useEndireitar(inclinacao: number) {
 
 /** Botão em pílula clara com seta em círculo; ao passar o mouse a seta avança e o círculo fica verde. */
 export function BotaoSeta({ label, onPress }: { label: string; onPress: () => void }) {
+  const { width } = useWindowDimensions();
   const [sobre, setSobre] = useState(false);
   const avanco = useAvanco(sobre);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
       onHoverIn={() => setSobre(true)} onHoverOut={() => setSobre(false)}
-      style={({ pressed }) => [styles.botao, transicao, sobre && styles.botaoSobre, pressed && styles.pressionado]}>
-      <Text style={styles.botaoTexto}>{label}</Text>
+      style={({ pressed }) => [styles.botao, width < 340 && styles.botaoEstreito, transicao, sobre && styles.botaoSobre, pressed && styles.pressionado]}>
+      <Text style={[styles.botaoTexto, width < 340 && styles.botaoTextoEstreito]}>{label}</Text>
       <View style={[styles.botaoSeta, transicao, sobre && styles.botaoSetaSobre]}>
         <Animated.View style={avanco}><ArrowRight size={18} color="#ffffff" /></Animated.View>
       </View>
@@ -141,10 +142,12 @@ const styles = StyleSheet.create({
   },
   pecaRotulo: { fontWeight: '800', letterSpacing: 0.3 },
   botao: {
-    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52,
+    alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52,
     paddingLeft: 22, paddingRight: 6, borderRadius: 999, backgroundColor: '#ffffff',
   },
-  botaoTexto: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  botaoTexto: { flexShrink: 1, color: colors.text, fontSize: 16, fontWeight: '700' },
+  botaoEstreito: { gap: 8, paddingLeft: 16 },
+  botaoTextoEstreito: { fontSize: 14 },
   botaoSeta: {
     width: 40, height: 40, borderRadius: 20, backgroundColor: colors.nav,
     alignItems: 'center', justifyContent: 'center',

@@ -48,17 +48,20 @@ cor, adicione no tema.
 
 | Token | Cor | Uso |
 | --- | --- | --- |
-| `background` | `#F7F9FA` | Fundo da área de conteúdo |
+| `background` | `#EEF1F3` | Fundo da área de conteúdo. Mais escuro que o branco dos cartões, para eles se destacarem em monitor ruim |
 | `surface` | `#FFFFFF` | Cartões, campos, cabeçalho do desktop |
 | `text` | `#16191C` | Títulos e textos principais |
-| `muted` | `#5F6B76` | Textos secundários, descrições |
+| `muted` | `#4E5964` | Textos secundários, descrições |
 | `primary` | `#2B8452` | Botão principal, ícones, passos anteriores do caminho de pão |
 | `forest` | `#1F6B43` | Texto em fundo claro verde, hover do botão principal |
 | `deep` | `#22392D` | Painéis de destaque escuros (com ondas) |
 | `primarySoft` | `#EEF8F1` | Cartões menta, fundo dos ícones, hover dos botões de contorno |
-| `accent` | `#A6DCB8` | Bordas verdes dos cartões menta e dos botões de contorno |
-| `border` | `#E5E9EC` | Bordas neutras |
-| `nav`, `navActive`, `navText`, `navMuted`, `navAccent` | `#141414` … `#5CC08A` | Menu lateral e barra inferior escuros |
+| `accent` | `#A6DCB8` | Bordas verdes dos cartões menta e da caixa do ícone |
+| `mint` | `#D3EDDE` | Caixa dos ícones nos cartões (com borda `accent` e ícone `forest`) |
+| `border` | `#D5DBE0` | Linhas divisórias dentro dos cartões e do cabeçalho |
+| `borderStrong` | `#AAB5BF` | **Contorno de cartão** e de caixa tracejada |
+| `borderControl` | `#8794A0` | **Contorno de campo, opção, botão `ghost` e segmentado** (3,1:1 sobre o branco) |
+| `nav`, `navActive`, `navText`, `navMuted`, `navAccent` | `#141414` … `#5CC08A` | Menu lateral e gaveta do menu no celular, escuros |
 | `sand` / `sandLine` | `#F3F1E7` / `#E2DDCA` | Seções claras de destaque que não devem ser verdes (ex.: "Como participar"), linhas de relevo e bordas sobre a areia |
 | `danger` / `dangerSoft` | `#C53030` / `#FDEEEE` | Ações destrutivas e erros |
 | `info`, `warning`, `success` e os `*Soft` | — | Selos e avisos |
@@ -68,7 +71,9 @@ de coleta seletiva (CONAMA nº 275/2001): papel `#1F5FAE` (azul), plástico `#C5
 vidro `#2B8452` (verde) e metal `#F2C230` (amarelo, com texto escuro `#1C1C1C`).
 
 Contraste conferido: branco sobre `primary` dá 4,64:1, `navAccent` sobre `deep` dá 5,54:1,
-`muted` sobre `background` dá 5,16:1 e `forest` sobre `sand` dá 5,72:1. `primary` sobre `sand`
+`muted` sobre `background` dá 6,30:1 (sobre o branco, 7,15:1) e `forest` sobre `sand` dá 5,72:1.
+Controles: `borderControl` sobre o branco dá 3,10:1 e a borda `primary` do botão secundário, 4,64:1.
+Cartões: `borderStrong` dá 2,09:1 sobre o branco e 1,84:1 sobre o fundo. `primary` sobre `sand`
 dá 4,1:1, então nesse fundo ele só pode ser usado em texto grande (título de 24 px ou mais).
 
 **Evite o "verde de IA":** não use fundo verde-menta em seções grandes. O verde fica para
@@ -108,7 +113,10 @@ ações, ícones e destaques pequenos. As seções claras usam branco ou `sand`,
     aos poucos e a seta gira. O símbolo e os ícones ficam sempre na mesma coluna, para nada
     pular. Recolhida, o nome do item aparece num balão ao passar o mouse. A escolha fica
     salva no navegador;
-  - no celular, barra inferior escura.
+  - no celular, **menu hambúrguer**: o botão ☰ fica à esquerda da marca, no cabeçalho, e abre uma
+    gaveta escura que desliza da esquerda sobre um véu. Ela mostra os mesmos itens da barra lateral,
+    com Conta no rodapé, e fecha pelo X, tocando fora, pelo Esc/Voltar ou ao escolher um destino.
+    Não existe barra inferior.
 - **Cabeçalho no desktop:** caminho de pão à esquerda e conta à direita.
   - O Início aparece como a peça verde inclinada com a casa, sem a palavra "Início".
   - Os passos anteriores ficam em verde itálico e são clicáveis. A posição atual fica em negrito.
@@ -142,10 +150,11 @@ Todos em `src/components/ui.tsx`, salvo indicação.
 | `Card` | Fundo branco, borda neutra e sombra. Para dados, listas e formulários. |
 | `Grade` + `colunasGrade(largura)` | **Toda lista de cartões.** Tem 1 coluna até 600 px, 2 até 1280 px e 3 acima. As colunas têm a mesma largura e a última linha não estica. |
 | `Button` | `primary` para a ação principal (só uma por bloco), `secondary` para as outras, `ghost` para cancelar ou limpar e `danger` para destruir. Todos têm borda e mudam de cor no hover. |
+| `ButtonRow` | **Todo grupo de botões usa.** No celular, os botões da mesma linha têm largura igual e preenchem a linha; se o rótulo mais longo não cabe lado a lado, cada botão ocupa a linha inteira. O rótulo nunca quebra em duas linhas por falta de espaço. Em telas largas, cada botão tem a largura do texto (`end` alinha à direita, nos diálogos). |
 | `Badge` | Selo de situação: fundo colorido e texto, **sem bolinha**. O texto sempre diz a situação. |
 | `Field` | Sempre com **placeholder de exemplo** (`Ex.: Aracaju`, `nome@exemplo.com`, `00000-000`, `DD/MM/AAAA`). |
-| `Segmented` | Até 4 opções curtas lado a lado, como abas (ex.: Entrar / Criar conta, itens por página). Com `fill`, as opções ocupam a largura toda. |
-| `Select` | Lista de opções em pílulas, quando são muitas ou longas. |
+| `Segmented` | Até 4 opções curtas lado a lado, como abas (ex.: Entrar / Criar conta, itens por página). Com `fill`, as opções ocupam a largura toda; no celular elas têm 44 px de altura e o resumo da paginação usa `fill`. |
+| `Select` | Lista de opções em pílulas, quando são muitas ou longas. No celular, as pílulas da mesma linha têm largura igual. |
 | `PaginationSummary` | **No topo da lista**: total de resultados e itens por página. |
 | `Pagination` | **No rodapé da lista**: só Anterior e Próxima. Some quando há uma página. Passe as mesmas props para os dois. |
 | `OptionsDialog` | "Mais opções" no celular. Tem um X no topo para fechar e continuar na página. |
@@ -159,7 +168,7 @@ Todos em `src/components/ui.tsx`, salvo indicação.
   - com muitos campos, use duas linhas, nunca um botão por linha.
 - **Celular:**
   - campos empilhados;
-  - embaixo, **dois botões lado a lado** ("Buscar" e "Mais opções"), cada um com metade da largura;
+  - embaixo, **dois botões lado a lado** ("Buscar" e "Mais opções"), cada um com metade da largura, via `ButtonRow`; em telas muito estreitas eles se empilham;
   - as ações secundárias (escolher material, limpar filtros) vão para a janela "Mais opções".
 - **Rótulos:** acima do campo, peso 700. Campo obrigatório leva `*` e a mensagem de erro fica
   logo abaixo do campo.
@@ -203,6 +212,10 @@ Estes erros já apareceram e foram corrigidos. Não os repita:
 
 - Cartões com larguras diferentes ou "distribuídos de forma aleatória". Use `Grade`.
 - Cada botão numa linha quando cabem lado a lado.
+- Botões do mesmo grupo com larguras ou alturas diferentes, ou com o rótulo quebrado em duas
+  linhas porque o outro botão ficou com mais espaço. Use `ButtonRow`.
+- Alvo de toque menor que 44 px no celular.
+- Seletor ou grupo de botões que passa da borda do cartão em telas de 280 a 360 px.
 - Página inteira trocando de forma brusca ao clicar. Troque só a parte de baixo.
 - Paginação completa embaixo da lista. O resumo vai no topo; embaixo, só Anterior e Próxima.
 - Bolinhas decorativas soltas (como as que havia nos selos).
@@ -216,16 +229,19 @@ Estes erros já apareceram e foram corrigidos. Não os repita:
 - Caminho de pão completo no celular.
 - Cor como única forma de informar algo.
 - Hexadecimal solto na tela, fonte nova ou biblioteca de UI nova por tela.
+- Contorno de cartão, campo ou botão claro demais (como `#E5E9EC` ou `accent` sobre branco, 1,2:1 a 1,6:1): em monitor ruim o elemento some. Use `borderStrong` no cartão e `borderControl` no controle.
+- Botão secundário sem borda verde forte, ou caixa de ícone sem fundo e borda: viram texto solto.
 
 ## Checklist antes do PR
 
-- [ ] Testei em 360 px e em 1366 px (ou mais), sem rolagem horizontal.
+- [ ] Testei em 360 px e em 1366 px (ou mais), sem rolagem horizontal, e conferi também em 320 px e 280 px (celulares pequenos e dobráveis).
 - [ ] Usei os tokens de `theme.ts` e os componentes compartilhados; nenhum estilo duplicado.
 - [ ] Listas de cartões em `Grade`; paginação com o resumo no topo e a navegação embaixo.
 - [ ] Todos os campos têm rótulo, placeholder de exemplo e mensagem de erro no lugar certo.
 - [ ] A tela publica o caminho com `useTrilha`, e voltar leva ao passo anterior.
 - [ ] O título da página fica parado; só a parte de baixo muda.
-- [ ] Botões lado a lado e com borda; no celular, as ações extras ficam em "Mais opções".
-- [ ] Contraste ≥ 4,5:1 nos textos novos; a cor não é a única pista.
+- [ ] Botões em `ButtonRow`, com borda; no celular, largura igual na linha, rótulo numa linha só e ações extras em "Mais opções".
+- [ ] Contraste ≥ 4,5:1 nos textos novos e ≥ 3:1 nos contornos de campo e botão; a cor não é a única pista.
+- [ ] Conferi a tela com o filtro de "monitor ruim" (no Chrome, F12 → Console: `document.documentElement.style.filter='contrast(.62) brightness(1.18) saturate(.85)'`): cartões, botões e ícones continuam visíveis.
 - [ ] Nenhuma imagem ou ícone copiado de outro projeto.
 - [ ] Capturas da tela em `docs/evidencias` mostrando o padrão.
