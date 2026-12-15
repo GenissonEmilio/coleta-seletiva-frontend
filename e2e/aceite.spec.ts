@@ -1,7 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { aguardarFocoNaJanela, api, autenticar, chamarApi, entrar, foto, itensDoMenu, navegar, prepararAdmin, senha, stamp } from './apoio';
+import { aguardarFocoNaJanela, api, autenticar, chamarApi, criarMorador, criarOperador, entrar, foto, itensDoMenu, navegar, prepararAdmin, senha, stamp } from './apoio';
 
 /**
  * Roteiro executável dos oito cenários de aceite (seção 13 dos requisitos), mais o cenário de versão
@@ -39,21 +39,6 @@ function dataEm(dias: number) {
 }
 
 const cartao = (page: Page, titulo: string) => page.getByRole('heading', { name: titulo, exact: true }).locator('..');
-
-async function criarMorador(sufixo: string, rua: string) {
-  const cadastro = await api('POST', '/auth/cadastro', { nome: 'Moradora do Aceite', email: `morador-${sufixo}@example.org`, senha }, '');
-  const endereco = await api('POST', `/moradores/${cadastro.contexto.id}/enderecos`, {
-    logradouro: rua, numero: '10', semNumero: false, bairro: 'Centro', municipio: 'Aracaju', uf: 'SE', cep: '49000000',
-  }, cadastro.token);
-  return { id: cadastro.contexto.id as number, email: `morador-${sufixo}@example.org`, token: cadastro.token as string, enderecoId: endereco.id as number };
-}
-
-async function criarOperador(sufixo: string, pontoId: number) {
-  const operador = await api('POST', '/operadores', { nome: 'Operador do Aceite', email: `operador-${sufixo}@example.org` });
-  await api('PUT', `/operadores/${operador.id}/pontos/${pontoId}`);
-  await api('POST', '/usuarios', { email: `operador-${sufixo}@example.org`, senha, role: 'OPERADOR', operadorId: operador.id });
-  return { id: operador.id as number, email: `operador-${sufixo}@example.org`, token: await autenticar(`operador-${sufixo}@example.org`) };
-}
 
 async function solicitar(d: Dados, itens: [Material, number][]) {
   const criada = await api('POST', '/solicitacoes', {

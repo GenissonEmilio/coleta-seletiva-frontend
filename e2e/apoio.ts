@@ -105,13 +105,17 @@ export async function semOverflow(page: Page) {
 
 /**
  * Confere que não há rolagem horizontal e grava a captura em docs/evidencias/imagens quando E2E_SAVE_EVIDENCE
- * é "1" ou "todas" (todas as capturas) ou "aceite" (só as do roteiro de aceite, de nome "aceite-...").
+ * é "1" ou "todas" (todas as capturas), "aceite" (as de nome "aceite-...") ou "telas" (só as de nome
+ * "aceite-tela-...", do percurso por todas as telas).
  * Com `alvo`, grava só aquele trecho (a rolagem das telas fica dentro do conteúdo, fora da página).
  */
 export async function foto(page: Page, filename: string, alvo?: Locator) {
   await semOverflow(page);
   const modo = process.env.E2E_SAVE_EVIDENCE;
-  if (modo === '1' || modo === 'todas' || (modo === 'aceite' && filename.startsWith('aceite-'))) {
+  const salvar = modo === '1' || modo === 'todas'
+    || (modo === 'aceite' && filename.startsWith('aceite-'))
+    || (modo === 'telas' && filename.startsWith('aceite-tela-'));
+  if (salvar) {
     await mkdir('docs/evidencias/imagens', { recursive: true });
     const caminho = `docs/evidencias/imagens/${filename}.png`;
     if (alvo) {
@@ -120,3 +124,20 @@ export async function foto(page: Page, filename: string, alvo?: Locator) {
     } else await page.screenshot({ path: caminho, fullPage: true });
   }
 }
+
+/** Morador com conta e um endereço, criados pela API (contas fictícias). */
+export async function criarMorador(sufixo: string, rua: string) {
+  const cadastro = await api('POST', '/auth/cadastro', { nome: 'Moradora do Aceite', email: `morador-${sufixo}@example.org`, senha }, '');
+  const endereco = await api('POST', `/moradores/${cadastro.contexto.id}/enderecos`, {
+    logradouro: rua, numero: '10', semNumero: false, bairro: 'Centro', municipio: 'Aracaju', uf: 'SE', cep: '49000000',
+  }, cadastro.token);
+  return { id: cadastro.contexto.id as number, email: `morador-${sufixo}@example.org`, token: cadastro.token as string, enderecoId: endereco.id as number };
+}
+
+export async function criarOperador(sufixo: string, pontoId: number) {
+  const operador = await api('POST', '/operadores', { nome: 'Operador do Aceite', email: `operador-${sufixo}@example.org` });
+  await api('PUT', `/operadores/${operador.id}/pontos/${pontoId}`);
+  await api('POST', '/usuarios', { email: `operador-${sufixo}@example.org`, senha, role: 'OPERADOR', operadorId: operador.id });
+  return { id: operador.id as number, email: `operador-${sufixo}@example.org`, token: await autenticar(`operador-${sufixo}@example.org`) };
+}
+

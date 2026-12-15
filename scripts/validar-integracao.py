@@ -60,8 +60,8 @@ def main():
     parser.add_argument("--api-port", type=int, default=8080)
     parser.add_argument("--web-port", type=int, default=8081)
     parser.add_argument("--usar-builds-existentes", action="store_true", help="Use somente após exportar web e empacotar a API atual")
-    parser.add_argument("--evidencias", nargs="?", const="todas", choices=["todas", "aceite"],
-                        help="Grava screenshots em docs/evidencias/imagens: todas ou só as do roteiro de aceite")
+    parser.add_argument("--evidencias", nargs="?", const="todas", choices=["todas", "aceite", "telas"],
+                        help="Grava screenshots em docs/evidencias/imagens: todas, só as do roteiro de aceite ou só as do percurso por telas")
     parser.add_argument("--reiniciar-api", action="store_true",
                         help="Roda a suíte em duas fases e reinicia a API (mantendo o banco) entre elas, para o cenário 8")
     args = parser.parse_args()
