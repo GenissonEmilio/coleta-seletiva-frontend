@@ -49,6 +49,11 @@ export interface SolicitacaoConclusaoRequest {
   itens: ItemConclusaoRequest[];
 }
 
+/** Corpo comum do reagendamento e da tentativa sem sucesso: novo horário futuro e motivo. */
+export interface SolicitacaoReagendamentoRequest extends SolicitacaoAgendamentoRequest {
+  motivo: string;
+}
+
 export interface EnderecoCopiado extends EnderecoRequest {
   enderecoId: number;
 }

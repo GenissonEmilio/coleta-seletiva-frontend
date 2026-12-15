@@ -1,6 +1,8 @@
 import type { Contexto } from '../types/api';
 import type { UnidadeMaterial } from '../types/material';
-import type { ItemConclusaoRequest, ItemSolicitacao, SituacaoSolicitacao, SolicitacaoResponse } from '../types/solicitacao';
+import type {
+  HistoricoSolicitacao, ItemConclusaoRequest, ItemSolicitacao, SituacaoSolicitacao, SolicitacaoResponse,
+} from '../types/solicitacao';
 import { asApiError } from '../services/http';
 import type { BadgeTone } from './ui';
 
@@ -26,7 +28,7 @@ export function formatarDataHora(iso: string) {
   return formatoData.format(new Date(iso));
 }
 
-export type AcaoSolicitacao = 'agendar' | 'recusar' | 'cancelar' | 'iniciar' | 'concluir';
+export type AcaoSolicitacao = 'agendar' | 'recusar' | 'cancelar' | 'iniciar' | 'concluir' | 'reagendar' | 'registrarTentativa';
 
 type DadosDoContexto = Pick<SolicitacaoResponse, 'situacao' | 'pontoId' | 'moradorId'>;
 
@@ -39,8 +41,8 @@ export function acoesDisponiveis(contexto: Contexto, solicitacao: DadosDoContext
 
   if (contexto.tipo === 'OPERADOR' && contexto.pontoIds.includes(solicitacao.pontoId)) {
     if (situacao === 'SOLICITADA') return ['agendar', 'recusar', 'cancelar'];
-    if (situacao === 'AGENDADA') return ['iniciar', 'cancelar'];
-    if (situacao === 'EM_RECOLHIMENTO') return ['concluir'];
+    if (situacao === 'AGENDADA') return ['iniciar', 'reagendar', 'cancelar'];
+    if (situacao === 'EM_RECOLHIMENTO') return ['concluir', 'registrarTentativa'];
     return [];
   }
 
@@ -90,6 +92,46 @@ export function instanteAgendamento(data: string, hora: string, agora: Date): Re
     return { erros: { data: 'Escolha uma data e hora futuras.' } };
   }
   return { agendadaPara, erros };
+}
+
+export interface ResultadoReagendamento extends ResultadoAgendamento {
+  motivo?: string;
+  erros: ResultadoAgendamento['erros'] & { motivo?: string };
+}
+
+/** Reagendamento e tentativa sem sucesso: horário futuro (como no agendamento) e motivo com texto. */
+export function dadosReagendamento(data: string, hora: string, motivo: string, agora: Date): ResultadoReagendamento {
+  const { agendadaPara, erros } = instanteAgendamento(data, hora, agora);
+  const texto = motivo.trim();
+  if (!texto) return { erros: { ...erros, motivo: 'Informe o motivo. Ele fica no histórico da solicitação.' } };
+  return agendadaPara ? { agendadaPara, motivo: texto, erros } : { erros };
+}
+
+export interface EventoLido extends HistoricoSolicitacao {
+  titulo: string;
+  /** Horário que valia antes deste evento, quando ele troca o agendamento. */
+  agendamentoAnterior: string | null;
+}
+
+/**
+ * Nomeia cada evento do histórico (em ordem cronológica) e guarda o horário que ele substituiu.
+ * AGENDADA → AGENDADA é reagendamento; EM_RECOLHIMENTO → AGENDADA é tentativa sem sucesso, numerada.
+ */
+export function lerHistorico(eventos: HistoricoSolicitacao[]): EventoLido[] {
+  let vigente: string | null = null;
+  let tentativas = 0;
+  return eventos.map((evento) => {
+    const { situacaoAnterior, situacaoNova } = evento;
+    let titulo = situacaoAnterior ? `${rotulosSituacao[situacaoAnterior]} → ${rotulosSituacao[situacaoNova]}` : rotulosSituacao[situacaoNova];
+    if (situacaoAnterior === 'AGENDADA' && situacaoNova === 'AGENDADA') titulo = 'Reagendada';
+    if (situacaoAnterior === 'EM_RECOLHIMENTO' && situacaoNova === 'AGENDADA') {
+      tentativas += 1;
+      titulo = `${tentativas}ª tentativa sem sucesso`;
+    }
+    const agendamentoAnterior = evento.agendamentoNovo ? vigente : null;
+    if (evento.agendamentoNovo) vigente = evento.agendamentoNovo;
+    return { ...evento, titulo, agendamentoAnterior };
+  });
 }
 
 export const unidadesCurtas: Record<UnidadeMaterial, string> = { KG: 'kg', LITRO: 'L', UNIDADE: 'un.' };

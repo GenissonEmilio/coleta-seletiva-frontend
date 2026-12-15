@@ -81,7 +81,11 @@ function semearExecucao() {
   ];
   const criadaEm = '2026-12-14T08:00:00-03:00';
   const agendadaPara = '2026-12-15T09:00:00-03:00';
-  for (const [id, situacao] of [[1014, 'AGENDADA'], [1015, 'EM_RECOLHIMENTO'], [1016, 'EM_RECOLHIMENTO']] as const) {
+  const exemplos = [
+    [1014, 'AGENDADA'], [1015, 'EM_RECOLHIMENTO'], [1016, 'EM_RECOLHIMENTO'],
+    [1017, 'AGENDADA'], [1018, 'EM_RECOLHIMENTO'], [1019, 'AGENDADA'],
+  ] as const;
+  for (const [id, situacao] of exemplos) {
     const historico: SolicitacaoResponse['historico'] = [
       {
         situacaoAnterior: null, situacaoNova: 'SOLICITADA', ocorridoEm: criadaEm,
@@ -110,6 +114,30 @@ function semearExecucao() {
       historico,
     });
   }
+  semearTentativas(solicitacoes.get(1019)!);
+}
+
+/** FE-15: CS-DEMO-1019 já tem um reagendamento e uma tentativa sem sucesso no histórico. */
+function semearTentativas(registro: SolicitacaoResponse) {
+  const operador = { responsavelTipo: 'OPERADOR', responsavelId: 1 } as const;
+  const reagendadaPara = '2026-12-16T14:00:00-03:00';
+  const novaTentativa = '2026-12-18T09:00:00-03:00';
+  registro.historico.push(
+    {
+      ...operador, situacaoAnterior: 'AGENDADA', situacaoNova: 'AGENDADA', ocorridoEm: '2026-12-15T07:30:00-03:00',
+      motivo: 'Ajuste de rota da equipe.', agendamentoNovo: reagendadaPara,
+    },
+    {
+      ...operador, situacaoAnterior: 'AGENDADA', situacaoNova: 'EM_RECOLHIMENTO', ocorridoEm: reagendadaPara,
+      motivo: null, agendamentoNovo: null,
+    },
+    {
+      ...operador, situacaoAnterior: 'EM_RECOLHIMENTO', situacaoNova: 'AGENDADA', ocorridoEm: '2026-12-16T14:20:00-03:00',
+      motivo: 'Portão fechado e ninguém atendeu o interfone.', agendamentoNovo: novaTentativa,
+    },
+  );
+  registro.agendadaPara = novaTentativa;
+  registro.versao = registro.historico.length - 1;
 }
 semearExecucao();
 
@@ -314,14 +342,25 @@ function validarEfetivos(registro: SolicitacaoResponse, entrada: unknown) {
   return efetivos;
 }
 
-type AcaoMock = 'agendamento' | 'recusa' | 'cancelamento' | 'inicio' | 'conclusao';
+type AcaoMock = 'agendamento' | 'recusa' | 'cancelamento' | 'inicio' | 'conclusao' | 'reagendamento' | 'tentativa-sem-sucesso';
 const destinoDaAcao: Record<AcaoMock, SituacaoSolicitacao> = {
   agendamento: 'AGENDADA', recusa: 'RECUSADA', cancelamento: 'CANCELADA', inicio: 'EM_RECOLHIMENTO', conclusao: 'CONCLUIDA',
+  reagendamento: 'AGENDADA', 'tentativa-sem-sucesso': 'AGENDADA',
 };
 const origensDaAcao: Record<AcaoMock, SituacaoSolicitacao[]> = {
   agendamento: ['SOLICITADA'], recusa: ['SOLICITADA'], cancelamento: ['SOLICITADA', 'AGENDADA'],
-  inicio: ['AGENDADA'], conclusao: ['EM_RECOLHIMENTO'],
+  inicio: ['AGENDADA'], conclusao: ['EM_RECOLHIMENTO'], reagendamento: ['AGENDADA'], 'tentativa-sem-sucesso': ['EM_RECOLHIMENTO'],
 };
+
+/** Data com fuso e futura, como na API. Devolve o instante em UTC ou a resposta de erro. */
+function validarHorario(entrada: unknown): string | Response {
+  const texto = typeof entrada === 'string' ? entrada : '';
+  if (!/(Z|[+-]\d{2}:\d{2})$/.test(texto) || Number.isNaN(Date.parse(texto))) {
+    return entradaInvalida('agendadaPara', 'informe data e hora com fuso horário');
+  }
+  if (Date.parse(texto) <= Date.now()) return entradaInvalida('agendadaPara', 'deve ser uma data e hora futuras');
+  return new Date(Date.parse(texto)).toISOString();
+}
 
 /** Mesma ordem de respostas da API-12: 403, 404, 400 por campo e 409 de versão ou transição. */
 function executarAcao(acao: AcaoMock, id: number, contexto: Contexto, corpo: RequestInit['body']) {
@@ -348,12 +387,15 @@ function executarAcao(acao: AcaoMock, id: number, contexto: Contexto, corpo: Req
     if (validacao instanceof Response) return validacao;
     efetivos = validacao;
   } else if (acao === 'agendamento') {
-    const texto = typeof request.agendadaPara === 'string' ? request.agendadaPara : '';
-    if (!/(Z|[+-]\d{2}:\d{2})$/.test(texto) || Number.isNaN(Date.parse(texto))) {
-      return entradaInvalida('agendadaPara', 'informe data e hora com fuso horário');
-    }
-    if (Date.parse(texto) <= Date.now()) return entradaInvalida('agendadaPara', 'deve ser uma data e hora futuras');
-    agendamentoNovo = new Date(Date.parse(texto)).toISOString();
+    const horario = validarHorario(request.agendadaPara);
+    if (horario instanceof Response) return horario;
+    agendamentoNovo = horario;
+  } else if (acao === 'reagendamento' || acao === 'tentativa-sem-sucesso') {
+    motivo = typeof request.motivo === 'string' ? request.motivo.trim() : '';
+    if (!motivo) return entradaInvalida('motivo', 'não deve estar em branco');
+    const horario = validarHorario(request.agendadaPara);
+    if (horario instanceof Response) return horario;
+    agendamentoNovo = horario;
   } else {
     motivo = typeof request.motivo === 'string' ? request.motivo.trim() : '';
     if (!motivo) return entradaInvalida('motivo', 'não deve estar em branco');
@@ -389,7 +431,7 @@ export const fetchComSolicitacoes: typeof fetch = async (input, init) => {
   const raiz = '/api/v1/solicitacoes';
   const rota = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)(\/dados|\/historico)?$/);
   const rotaEndereco = url.pathname.match(/^\/api\/v1\/moradores\/(\d+)\/enderecos$/);
-  const rotaAcao = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)\/(agendamento|recusa|cancelamento|inicio|conclusao)$/);
+  const rotaAcao = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)\/(agendamento|recusa|cancelamento|inicio|conclusao|reagendamento|tentativa-sem-sucesso)$/);
   if (url.pathname.startsWith('/api/v1/publico/') || url.pathname === raiz || rota) {
     await (preparar ??= prepararPontos(url));
   }

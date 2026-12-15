@@ -7,7 +7,7 @@ import {
 import { useTrilha } from '../navigation/trilha';
 import SolicitacaoAcoes from '../components/SolicitacaoAcoes';
 import {
-  descreverMudanca, formatarDataDigitada, formatarDataHora, formatoData, quantidadeLegivel, rotulosSituacao as situacoes,
+  descreverMudanca, formatarDataDigitada, formatarDataHora, formatoData, lerHistorico, quantidadeLegivel, rotulosSituacao as situacoes,
   tomSituacao, unidadesCurtas,
 } from '../components/acoesSolicitacao';
 import { useSession } from '../context/SessionContext';
@@ -348,7 +348,7 @@ export function DetalheSolicitacao({ id, contexto, onClose, onAtualizarLista }: 
   const historicoCard = (
     <Card>
       <Text accessibilityRole="header" style={styles.tituloSecao}>Histórico</Text>
-      {historico.length ? historico.map((evento, indice) => {
+      {historico.length ? lerHistorico(historico).map((evento, indice) => {
         const ultimo = indice === historico.length - 1;
         return (
           <View key={`${evento.ocorridoEm}-${indice}`} style={styles.evento}>
@@ -357,12 +357,13 @@ export function DetalheSolicitacao({ id, contexto, onClose, onAtualizarLista }: 
               {ultimo ? null : <View style={styles.linhaTempo} />}
             </View>
             <View style={styles.eventoCorpo}>
-              <Text style={styles.eventoTitulo}>{evento.situacaoAnterior
-                ? `${situacoes[evento.situacaoAnterior]} → ${situacoes[evento.situacaoNova]}`
-                : situacoes[evento.situacaoNova]}</Text>
+              <Text style={styles.eventoTitulo}>{evento.titulo}</Text>
               <Text style={styles.texto}>{formatoData.format(new Date(evento.ocorridoEm))} · {responsaveis[evento.responsavelTipo]}
                 {evento.responsavelId !== null ? ` nº ${evento.responsavelId}` : ''}</Text>
               {evento.motivo ? <Text style={styles.motivo}>{evento.motivo}</Text> : null}
+              {evento.agendamentoAnterior ? <Text style={styles.texto}>
+                Horário anterior · {formatoData.format(new Date(evento.agendamentoAnterior))}
+              </Text> : null}
               {evento.agendamentoNovo ? <Text style={styles.texto}>
                 Novo agendamento · {formatoData.format(new Date(evento.agendamentoNovo))}
               </Text> : null}

@@ -1,21 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  acoesDisponiveis, classificarFalha, descreverMudanca, errosDosItens, formatarHoraDigitada, instanteAgendamento,
-  quantidadesEfetivas,
+  acoesDisponiveis, classificarFalha, dadosReagendamento, descreverMudanca, errosDosItens, formatarHoraDigitada,
+  instanteAgendamento, lerHistorico, quantidadesEfetivas,
 } from '../src/components/acoesSolicitacao';
 import { ApiError } from '../src/services/http';
 import type { Contexto } from '../src/types/api';
+import type { HistoricoSolicitacao } from '../src/types/solicitacao';
 
 const operador: Contexto = { tipo: 'OPERADOR', id: 7, nome: 'Operador fictício', pontoIds: [1] };
 const morador: Contexto = { tipo: 'MORADOR', id: 3, nome: 'Morador fictício', pontoIds: [] };
 const admin: Contexto = { tipo: 'ADMINISTRADOR', id: null, nome: 'Admin fictício', pontoIds: [] };
 const base = { pontoId: 1, moradorId: 3 };
 
-test('operador do ponto: agenda, recusa e cancela solicitada; inicia ou cancela agendada; conclui em recolhimento', () => {
+test('operador do ponto: agenda, recusa e cancela solicitada; inicia, reagenda ou cancela agendada; conclui ou registra tentativa', () => {
   assert.deepEqual(acoesDisponiveis(operador, { ...base, situacao: 'SOLICITADA' }), ['agendar', 'recusar', 'cancelar']);
-  assert.deepEqual(acoesDisponiveis(operador, { ...base, situacao: 'AGENDADA' }), ['iniciar', 'cancelar']);
-  assert.deepEqual(acoesDisponiveis(operador, { ...base, situacao: 'EM_RECOLHIMENTO' }), ['concluir']);
+  assert.deepEqual(acoesDisponiveis(operador, { ...base, situacao: 'AGENDADA' }), ['iniciar', 'reagendar', 'cancelar']);
+  assert.deepEqual(acoesDisponiveis(operador, { ...base, situacao: 'EM_RECOLHIMENTO' }), ['concluir', 'registrarTentativa']);
   assert.deepEqual(acoesDisponiveis(operador, { ...base, pontoId: 2, situacao: 'AGENDADA' }), []);
   assert.deepEqual(acoesDisponiveis(operador, { ...base, pontoId: 2, situacao: 'EM_RECOLHIMENTO' }), []);
 });
@@ -124,4 +125,44 @@ test('erros de campo da API voltam para o item da tela', () => {
   assert.deepEqual(errosDosItens({
     'itens[1].quantidadeEfetiva': 'deve ser inteira para UNIDADE', versao: 'inválida',
   }), { 1: 'deve ser inteira para UNIDADE' });
+});
+
+test('reagendamento e tentativa exigem horário futuro e motivo com texto', () => {
+  const agora = new Date('2026-12-15T12:00:00-03:00');
+  assert.deepEqual(dadosReagendamento('16/12/2026', '09:30', '  Portão fechado  ', agora), {
+    agendadaPara: '2026-12-16T09:30:00-03:00', motivo: 'Portão fechado', erros: {},
+  });
+  assert.deepEqual(dadosReagendamento('14/12/2026', '09:30', '   ', agora).erros, {
+    data: 'Escolha uma data e hora futuras.', motivo: 'Informe o motivo. Ele fica no histórico da solicitação.',
+  });
+  const soData = dadosReagendamento('14/12/2026', '09:30', 'Chuva forte', agora);
+  assert.equal(soData.agendadaPara, undefined);
+  assert.deepEqual(soData.erros, { data: 'Escolha uma data e hora futuras.' });
+});
+
+test('histórico nomeia reagendamentos e tentativas e guarda o horário anterior de cada troca', () => {
+  const evento = (situacaoAnterior: HistoricoSolicitacao['situacaoAnterior'], situacaoNova: HistoricoSolicitacao['situacaoNova'],
+    agendamentoNovo: string | null = null, motivo: string | null = null): HistoricoSolicitacao => ({
+    situacaoAnterior, situacaoNova, ocorridoEm: '2026-12-15T10:00:00Z', responsavelTipo: 'OPERADOR', responsavelId: 1,
+    motivo, agendamentoNovo,
+  });
+  const lidos = lerHistorico([
+    evento(null, 'SOLICITADA'),
+    evento('SOLICITADA', 'AGENDADA', 'A'),
+    evento('AGENDADA', 'AGENDADA', 'B', 'Ajuste de rota'),
+    evento('AGENDADA', 'EM_RECOLHIMENTO'),
+    evento('EM_RECOLHIMENTO', 'AGENDADA', 'C', 'Portão fechado'),
+    evento('AGENDADA', 'EM_RECOLHIMENTO'),
+    evento('EM_RECOLHIMENTO', 'AGENDADA', 'D', 'Ninguém atendeu'),
+  ]);
+  assert.deepEqual(lidos.map(({ titulo, agendamentoAnterior }) => [titulo, agendamentoAnterior]), [
+    ['Solicitada', null],
+    ['Solicitada → Agendada', null],
+    ['Reagendada', 'A'],
+    ['Agendada → Em recolhimento', null],
+    ['1ª tentativa sem sucesso', 'B'],
+    ['Agendada → Em recolhimento', null],
+    ['2ª tentativa sem sucesso', 'C'],
+  ]);
+  assert.equal(lidos[4].motivo, 'Portão fechado');
 });

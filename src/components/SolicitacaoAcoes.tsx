@@ -2,8 +2,8 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button, Card, ConfirmDialog, Field, Notice } from './ui';
 import {
-  acoesDisponiveis, classificarFalha, errosDosItens, formatarDataDigitada, formatarDataHora, formatarHoraDigitada,
-  instanteAgendamento, quantidadeLegivel, quantidadesEfetivas, unidadesCurtas,
+  acoesDisponiveis, classificarFalha, dadosReagendamento, errosDosItens, formatarDataDigitada, formatarDataHora,
+  formatarHoraDigitada, instanteAgendamento, quantidadeLegivel, quantidadesEfetivas, unidadesCurtas,
 } from './acoesSolicitacao';
 import type { AcaoSolicitacao } from './acoesSolicitacao';
 import { solicitacoesService } from '../services/solicitacoes';
@@ -18,18 +18,40 @@ interface Props {
   onConflito: (mensagem: string) => void;
 }
 
-type ErrosAgendamento = { data?: string; hora?: string };
+type ErrosHorario = { data?: string; hora?: string; motivo?: string };
+type AcaoComHorario = 'agendar' | 'reagendar' | 'registrarTentativa';
 
-function orientacao(contexto: Contexto, acoes: AcaoSolicitacao[]) {
+function pedeHorario(acao: AcaoSolicitacao | null): acao is AcaoComHorario {
+  return acao === 'agendar' || acao === 'reagendar' || acao === 'registrarTentativa';
+}
+
+const textosHorario: Record<AcaoComHorario, { data: string; confirmar: string; testID: string }> = {
+  agendar: { data: 'Data do recolhimento', confirmar: 'Confirmar agendamento', testID: 'confirmar-agendamento' },
+  reagendar: { data: 'Nova data', confirmar: 'Confirmar reagendamento', testID: 'confirmar-reagendamento' },
+  registrarTentativa: { data: 'Data da nova tentativa', confirmar: 'Registrar tentativa', testID: 'confirmar-tentativa' },
+};
+
+function orientacao(contexto: Contexto, acoes: AcaoSolicitacao[], aberta: AcaoSolicitacao | null, horarioAtual: string) {
+  if (aberta === 'reagendar') {
+    return `Informe o novo horário e o motivo. O horário atual (${horarioAtual}) continua visível no histórico.`;
+  }
+  if (aberta === 'registrarTentativa') {
+    return 'Explique por que não foi possível recolher e marque a próxima tentativa. A solicitação volta para Agendada.';
+  }
   if (acoes.includes('agendar')) return 'Agende uma data futura ou encerre a solicitação informando o motivo.';
-  if (acoes.includes('iniciar')) return 'Inicie o recolhimento ao chegar ao endereço. Depois do início, não é mais possível cancelar.';
-  if (acoes.includes('concluir')) return 'Informe quanto foi recolhido de cada material para concluir. Use 0 para o que não foi recolhido.';
+  if (acoes.includes('iniciar')) {
+    return 'Inicie o recolhimento ao chegar ao endereço ou reagende informando o motivo. Depois do início, não é mais possível cancelar.';
+  }
+  if (acoes.includes('concluir')) {
+    return 'Informe quanto foi recolhido de cada material para concluir. Se não foi possível recolher, registre a tentativa e marque um novo horário.';
+  }
   if (contexto.tipo === 'OPERADOR') return 'O cancelamento ainda é possível antes do início do recolhimento.';
   return 'Você pode cancelar enquanto o recolhimento não começou. O motivo fica no histórico.';
 }
 
 /**
- * Agendar, recusar e cancelar (FE-13); iniciar e concluir com quantidades efetivas (FE-14).
+ * Agendar, recusar e cancelar (FE-13); iniciar e concluir com quantidades efetivas (FE-14);
+ * reagendar e registrar tentativa sem sucesso (FE-15).
  * Envia a versão lida e nunca reenvia sozinho.
  */
 export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onConflito }: Props) {
@@ -37,7 +59,8 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
   const [aberta, setAberta] = useState<AcaoSolicitacao | null>(null);
   const [data, setData] = useState('');
   const [hora, setHora] = useState('');
-  const [erros, setErros] = useState<ErrosAgendamento>({});
+  const [motivo, setMotivo] = useState('');
+  const [erros, setErros] = useState<ErrosHorario>({});
   const [efetivas, setEfetivas] = useState<string[]>([]);
   const [errosItens, setErrosItens] = useState<Record<number, string>>({});
   const [erroEnvio, setErroEnvio] = useState('');
@@ -49,9 +72,15 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
 
   const { id, versao, protocolo } = solicitacao;
   const amplo = width >= 640;
+  const formularioHorario = pedeHorario(aberta) ? aberta : null;
 
   function abrir(acao: AcaoSolicitacao) {
     setErros({});
+    if (pedeHorario(acao)) {
+      setData('');
+      setHora('');
+      setMotivo('');
+    }
     setErrosItens({});
     if (acao === 'concluir') setEfetivas(solicitacao.itens.map(() => ''));
     setErroEnvio('');
@@ -80,8 +109,9 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
       if (resultado.tipo === 'conflito') {
         setAberta(null);
         onConflito(resultado.mensagem);
-      } else if (resultado.tipo === 'campos' && resultado.campos.agendadaPara) {
-        setErros({ data: resultado.campos.agendadaPara });
+      } else if (resultado.tipo === 'campos' && (resultado.campos.agendadaPara || resultado.campos.motivo)
+        && pedeHorario(aberta)) {
+        setErros({ data: resultado.campos.agendadaPara, motivo: resultado.campos.motivo });
       } else if (resultado.tipo === 'campos' && Object.keys(errosDosItens(resultado.campos)).length) {
         setErrosItens(errosDosItens(resultado.campos));
         setErroEnvio(resultado.campos.itens ?? '');
@@ -102,6 +132,21 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
     if (!agendadaPara) return;
     void enviar(() => solicitacoesService.agendar(id, { versao, agendadaPara }),
       (atualizada) => `Recolhimento agendado para ${formatarDataHora(atualizada.agendadaPara ?? agendadaPara)}.`);
+  }
+
+  function remarcar(acao: 'reagendar' | 'registrarTentativa') {
+    const resultado = dadosReagendamento(data, hora, motivo, new Date());
+    setErros(resultado.erros);
+    const { agendadaPara, motivo: justificativa } = resultado;
+    if (!agendadaPara || !justificativa) return;
+    const corpo = { versao, agendadaPara, motivo: justificativa };
+    if (acao === 'reagendar') {
+      void enviar(() => solicitacoesService.reagendar(id, corpo), (atualizada) =>
+        `Recolhimento reagendado para ${formatarDataHora(atualizada.agendadaPara ?? agendadaPara)}. O horário anterior e o motivo ficaram no histórico.`);
+    } else {
+      void enviar(() => solicitacoesService.registrarTentativaSemSucesso(id, corpo), (atualizada) =>
+        `Tentativa sem sucesso registrada. A próxima tentativa ficou para ${formatarDataHora(atualizada.agendadaPara ?? agendadaPara)}.`);
+    }
   }
 
   function iniciar() {
@@ -128,13 +173,15 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
   return (
     <Card>
       <Text accessibilityRole="header" style={styles.titulo}>Ações</Text>
-      <Text style={styles.texto}>{orientacao(contexto, acoes)}</Text>
+      <Text style={styles.texto}>
+        {orientacao(contexto, acoes, aberta, solicitacao.agendadaPara ? formatarDataHora(solicitacao.agendadaPara) : 'sem horário')}
+      </Text>
 
-      {aberta === 'agendar' ? (
+      {formularioHorario ? (
         <View style={styles.formulario}>
           <View style={amplo ? styles.linhaCampos : styles.colunaCampos}>
             <View style={amplo ? styles.campo : undefined}>
-              <Field label="Data do recolhimento" required value={data} placeholder="DD/MM/AAAA" inputMode="numeric"
+              <Field label={textosHorario[formularioHorario].data} required value={data} placeholder="DD/MM/AAAA" inputMode="numeric"
                 maxLength={10} error={erros.data} editable={!enviando}
                 onChangeText={(valor) => { setData(formatarDataDigitada(valor)); setErros((atual) => ({ ...atual, data: '' })); }} />
             </View>
@@ -145,9 +192,16 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
             </View>
           </View>
           <Text style={styles.dica}>Horário local (UTC−03:00). A data e a hora precisam ser futuras.</Text>
+          {formularioHorario === 'agendar' ? null : (
+            <Field label="Motivo" required multiline value={motivo} error={erros.motivo} editable={!enviando}
+              placeholder={formularioHorario === 'reagendar' ? 'Ex.: ajuste de rota da equipe' : 'Ex.: portão fechado, ninguém atendeu'}
+              onChangeText={(valor) => { setMotivo(valor); setErros((atual) => ({ ...atual, motivo: '' })); }} />
+          )}
           {erroEnvio ? <Notice tone="error" message={erroEnvio} /> : null}
           <View style={[styles.botoes, amplo && styles.botoesAmplos]}>
-            <Button label="Confirmar agendamento" onPress={agendar} loading={enviando} testID="confirmar-agendamento" />
+            <Button label={textosHorario[formularioHorario].confirmar} loading={enviando}
+              testID={textosHorario[formularioHorario].testID}
+              onPress={formularioHorario === 'agendar' ? agendar : () => remarcar(formularioHorario)} />
             <Button label="Voltar" variant="ghost" onPress={fechar} disabled={enviando} />
           </View>
         </View>
@@ -186,6 +240,13 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
           ) : null}
           {acoes.includes('concluir') ? (
             <Button label="Concluir recolhimento" onPress={() => abrir('concluir')} disabled={enviando} />
+          ) : null}
+          {acoes.includes('reagendar') ? (
+            <Button label="Reagendar" variant="secondary" onPress={() => abrir('reagendar')} disabled={enviando} />
+          ) : null}
+          {acoes.includes('registrarTentativa') ? (
+            <Button label="Registrar tentativa sem sucesso" variant="secondary" onPress={() => abrir('registrarTentativa')}
+              disabled={enviando} />
           ) : null}
           {acoes.includes('agendar') ? (
             <Button label="Agendar recolhimento" onPress={() => abrir('agendar')} disabled={enviando} />

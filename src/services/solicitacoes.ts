@@ -1,8 +1,8 @@
 import type { Page } from '../types/api';
 import type {
   FiltrosSolicitacao, HistoricoSolicitacao, SolicitacaoAgendamentoRequest, SolicitacaoConclusaoRequest,
-  SolicitacaoCorrecaoRequest, SolicitacaoEncerramentoRequest, SolicitacaoRequest, SolicitacaoResponse,
-  SolicitacaoResumoResponse, SolicitacaoVersaoRequest,
+  SolicitacaoCorrecaoRequest, SolicitacaoEncerramentoRequest, SolicitacaoReagendamentoRequest, SolicitacaoRequest,
+  SolicitacaoResponse, SolicitacaoResumoResponse, SolicitacaoVersaoRequest,
 } from '../types/solicitacao';
 import { api } from './http';
 
@@ -49,5 +49,13 @@ export const solicitacoesService = {
 
   concluir(id: number, request: SolicitacaoConclusaoRequest) {
     return api.post<SolicitacaoResponse>(`/solicitacoes/${id}/conclusao`, request);
+  },
+
+  reagendar(id: number, request: SolicitacaoReagendamentoRequest) {
+    return api.post<SolicitacaoResponse>(`/solicitacoes/${id}/reagendamento`, request);
+  },
+
+  registrarTentativaSemSucesso(id: number, request: SolicitacaoReagendamentoRequest) {
+    return api.post<SolicitacaoResponse>(`/solicitacoes/${id}/tentativa-sem-sucesso`, request);
   },
 };
