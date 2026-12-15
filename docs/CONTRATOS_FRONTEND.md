@@ -22,6 +22,18 @@ serviços por recurso em `src/services`, tipos em `src/types` e sessão em
   A identidade vem do login JWT. Trocar sessão desmonta telas e limpa dados.
   Endereço selecionado só pode pertencer ao próprio MORADOR autenticado.
 
+## Indicadores (FE-16)
+
+- `src/services/indicadores.ts`: `indicadoresService.solicitacoes({inicio?, fim?}, signal?)` devolve
+  `{situacao, total}[]` (seis linhas, pela data de criação) e
+  `indicadoresService.recolhimentos({inicio?, fim?, page?, size?}, signal?)` devolve `Page` de
+  `{materialId, nomeMaterial, unidade, quantidadeEfetiva}` (pela data de conclusão).
+  `inicio` é inclusivo e `fim` exclusivo, ambos ISO 8601 com offset. Só o administrador acessa.
+- `src/components/periodo.ts`: `dataCivil`, `periodoDosCampos(inicio, fim)` (converte e valida as datas
+  digitadas) e `descreverPeriodo`. Usado pelo painel e pela lista de solicitações.
+- `src/components/indicadores.ts`: `totaisPorSituacao` (sempre as seis situações, na ordem do fluxo),
+  `somaDosTotais`, `quantidadeComUnidade` e `nomesUnidades`.
+
 ## Componentes em `src/components/ui.tsx`
 
 - `Screen`: `title`, `subtitle?`, `action?:ReactNode`, `children`.

@@ -121,8 +121,8 @@ ações, ícones e destaques pequenos. As seções claras usam branco ou `sand`,
   - O Início aparece como a peça verde inclinada com a casa, sem a palavra "Início".
   - Os passos anteriores ficam em verde itálico e são clicáveis. A posição atual fica em negrito.
   - Na própria Início aparece o lema "Pequenas escolhas, *novos destinos*".
-- **Cabeçalho no celular:** marca na faixa escura e, abaixo, **só o nome da tela atual**, sem
-  caminho de pão.
+- **Cabeçalho no celular:** só a faixa escura, com o ☰ do menu, a marca e a conta. **Sem caminho
+  de pão e sem faixa com o nome da tela**: o título da página já está logo abaixo.
 - **Como publicar o caminho:** cada tela chama `useTrilha([...])` (`src/navigation/trilha.tsx`)
   com os passos depois do Início. Exemplo:
   ```tsx
@@ -160,6 +160,17 @@ Todos em `src/components/ui.tsx`, salvo indicação.
 | `OptionsDialog` | "Mais opções" no celular. Tem um X no topo para fechar e continuar na página. |
 | `ConfirmDialog` | Confirmar ação irreversível, com motivo quando a regra pedir. |
 | `Notice` | Avisos de sucesso, erro e informação dentro da tela. |
+
+### Painéis de números (`IndicadoresScreen`)
+
+- **Período em cima**, valendo para todos os quadros; datas `DD/MM/AAAA` com o fim incluído.
+- **Contagens por categoria:** cartões lado a lado no desktop e **lista** (selo à esquerda, número à
+  direita) no celular, para o selo nunca quebrar. Zero aparece como zero, em cinza, com um aviso que explica.
+- **Quantidades:** sempre com a unidade copiada do item (`5,75 kg`, `8,25 L`, `40 un.`). Unidades diferentes
+  nunca se somam e o mesmo material pode aparecer em linhas separadas.
+- **Lista paginada:** resumo no topo, tabela (desktop) ou linhas empilhadas (celular) e Anterior/Próxima embaixo.
+- **Erros:** período inválido volta para o campo da data, e permissão negada vira aviso. Esses dois **não** oferecem
+  "Tentar novamente", porque repetir a mesma consulta não resolve; rede e servidor oferecem.
 
 ## 8. Formulários e filtros
 
@@ -226,7 +237,7 @@ Estes erros já apareceram e foram corrigidos. Não os repita:
 - Repetir na mesma página o mesmo recurso visual (ondas, relevo, cabeçalho com etiqueta) em
   seções seguidas. Cada seção precisa de um tratamento próprio.
 - Seção de atalhos que só repete o que o menu e o destaque já oferecem.
-- Caminho de pão completo no celular.
+- Caminho de pão completo no celular, ou uma faixa com o nome da tela repetindo o título que vem logo abaixo.
 - Cor como única forma de informar algo.
 - Hexadecimal solto na tela, fonte nova ou biblioteca de UI nova por tela.
 - Contorno de cartão, campo ou botão claro demais (como `#E5E9EC` ou `accent` sobre branco, 1,2:1 a 1,6:1): em monitor ruim o elemento some. Use `borderStrong` no cartão e `borderControl` no controle.
