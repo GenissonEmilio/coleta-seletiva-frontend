@@ -33,6 +33,22 @@ export interface SolicitacaoEncerramentoRequest {
   motivo: string;
 }
 
+/** Corpo do início do recolhimento: só a versão lida. */
+export interface SolicitacaoVersaoRequest {
+  versao: number;
+}
+
+export interface ItemConclusaoRequest {
+  materialId: number;
+  quantidadeEfetiva: number;
+}
+
+/** Conclusão: uma quantidade efetiva por material da solicitação, na unidade copiada. */
+export interface SolicitacaoConclusaoRequest {
+  versao: number;
+  itens: ItemConclusaoRequest[];
+}
+
 export interface EnderecoCopiado extends EnderecoRequest {
   enderecoId: number;
 }

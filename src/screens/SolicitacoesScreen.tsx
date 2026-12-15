@@ -7,7 +7,8 @@ import {
 import { useTrilha } from '../navigation/trilha';
 import SolicitacaoAcoes from '../components/SolicitacaoAcoes';
 import {
-  descreverMudanca, formatarDataDigitada, formatarDataHora, formatoData, rotulosSituacao as situacoes, tomSituacao,
+  descreverMudanca, formatarDataDigitada, formatarDataHora, formatoData, quantidadeLegivel, rotulosSituacao as situacoes,
+  tomSituacao, unidadesCurtas,
 } from '../components/acoesSolicitacao';
 import { useSession } from '../context/SessionContext';
 import type { RootTabs } from '../navigation/AppNavigator';
@@ -24,7 +25,6 @@ const opcoesSituacao: { label: string; value: SituacaoSolicitacao | '' }[] = [
   { label: 'Todas', value: '' },
   ...(Object.keys(situacoes) as SituacaoSolicitacao[]).map((value) => ({ label: situacoes[value], value })),
 ];
-const unidades = { KG: 'kg', LITRO: 'L', UNIDADE: 'un.' } as const;
 const responsaveis = { MORADOR: 'Morador', OPERADOR: 'Operador', ADMIN: 'Administrador' } as const;
 
 type Rascunho = { inicio: string; fim: string; ponto: string; situacao: SituacaoSolicitacao | '' };
@@ -48,10 +48,6 @@ function dataCivil(texto: string, diaSeguinte: boolean) {
 function erroDeConsulta(falha: unknown) {
   const erro = asApiError(falha);
   return erro.status === 404 ? 'Solicitação não encontrada neste contexto.' : erro.message;
-}
-
-function quantidadeLegivel(valor: number) {
-  return String(valor).replace('.', ',');
 }
 
 const subtituloSolicitacoes = 'Acompanhe cada pedido de recolhimento, da solicitação à conclusão.';
@@ -428,13 +424,13 @@ export function DetalheSolicitacao({ id, contexto, onClose, onAtualizarLista }: 
             <Text accessibilityRole="header" style={styles.tituloSecao}>Materiais</Text>
             {solicitacao.itens.map((item) => (
               <View key={item.materialId} style={styles.material}>
-                <Text style={styles.materialNome}>{item.nomeMaterial} ({unidades[item.unidade]})</Text>
+                <Text style={styles.materialNome}>{item.nomeMaterial} ({unidadesCurtas[item.unidade]})</Text>
                 <View style={styles.quantidades}>
                   <Informacao claro rotulo="Estimativa"
-                    valor={`${quantidadeLegivel(item.quantidadeEstimada)} ${unidades[item.unidade]}`} />
+                    valor={`${quantidadeLegivel(item.quantidadeEstimada)} ${unidadesCurtas[item.unidade]}`} />
                   <Informacao claro rotulo="Quantidade efetiva" valor={item.quantidadeEfetiva === null
                     ? 'Não registrada'
-                    : `${quantidadeLegivel(item.quantidadeEfetiva)} ${unidades[item.unidade]}`} />
+                    : `${quantidadeLegivel(item.quantidadeEfetiva)} ${unidadesCurtas[item.unidade]}`} />
                 </View>
               </View>
             ))}

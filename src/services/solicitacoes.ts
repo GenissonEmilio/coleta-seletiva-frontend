@@ -1,7 +1,8 @@
 import type { Page } from '../types/api';
 import type {
-  FiltrosSolicitacao, HistoricoSolicitacao, SolicitacaoAgendamentoRequest, SolicitacaoCorrecaoRequest,
-  SolicitacaoEncerramentoRequest, SolicitacaoRequest, SolicitacaoResponse, SolicitacaoResumoResponse,
+  FiltrosSolicitacao, HistoricoSolicitacao, SolicitacaoAgendamentoRequest, SolicitacaoConclusaoRequest,
+  SolicitacaoCorrecaoRequest, SolicitacaoEncerramentoRequest, SolicitacaoRequest, SolicitacaoResponse,
+  SolicitacaoResumoResponse, SolicitacaoVersaoRequest,
 } from '../types/solicitacao';
 import { api } from './http';
 
@@ -40,5 +41,13 @@ export const solicitacoesService = {
 
   cancelar(id: number, request: SolicitacaoEncerramentoRequest) {
     return api.post<SolicitacaoResponse>(`/solicitacoes/${id}/cancelamento`, request);
+  },
+
+  iniciar(id: number, request: SolicitacaoVersaoRequest) {
+    return api.post<SolicitacaoResponse>(`/solicitacoes/${id}/inicio`, request);
+  },
+
+  concluir(id: number, request: SolicitacaoConclusaoRequest) {
+    return api.post<SolicitacaoResponse>(`/solicitacoes/${id}/conclusao`, request);
   },
 };

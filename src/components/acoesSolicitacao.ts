@@ -1,5 +1,6 @@
 import type { Contexto } from '../types/api';
-import type { SituacaoSolicitacao, SolicitacaoResponse } from '../types/solicitacao';
+import type { UnidadeMaterial } from '../types/material';
+import type { ItemConclusaoRequest, ItemSolicitacao, SituacaoSolicitacao, SolicitacaoResponse } from '../types/solicitacao';
 import { asApiError } from '../services/http';
 import type { BadgeTone } from './ui';
 
@@ -25,7 +26,7 @@ export function formatarDataHora(iso: string) {
   return formatoData.format(new Date(iso));
 }
 
-export type AcaoSolicitacao = 'agendar' | 'recusar' | 'cancelar';
+export type AcaoSolicitacao = 'agendar' | 'recusar' | 'cancelar' | 'iniciar' | 'concluir';
 
 type DadosDoContexto = Pick<SolicitacaoResponse, 'situacao' | 'pontoId' | 'moradorId'>;
 
@@ -38,7 +39,8 @@ export function acoesDisponiveis(contexto: Contexto, solicitacao: DadosDoContext
 
   if (contexto.tipo === 'OPERADOR' && contexto.pontoIds.includes(solicitacao.pontoId)) {
     if (situacao === 'SOLICITADA') return ['agendar', 'recusar', 'cancelar'];
-    if (situacao === 'AGENDADA') return ['cancelar'];
+    if (situacao === 'AGENDADA') return ['iniciar', 'cancelar'];
+    if (situacao === 'EM_RECOLHIMENTO') return ['concluir'];
     return [];
   }
 
@@ -88,6 +90,66 @@ export function instanteAgendamento(data: string, hora: string, agora: Date): Re
     return { erros: { data: 'Escolha uma data e hora futuras.' } };
   }
   return { agendadaPara, erros };
+}
+
+export const unidadesCurtas: Record<UnidadeMaterial, string> = { KG: 'kg', LITRO: 'L', UNIDADE: 'un.' };
+
+/** Número para a tela, com vírgula decimal (2.5 → "2,5"). */
+export function quantidadeLegivel(valor: number) {
+  return String(valor).replace('.', ',');
+}
+
+export interface ResultadoConclusao {
+  itens?: ItemConclusaoRequest[];
+  /** Erro de cada item, pela posição na solicitação. */
+  erros: Record<number, string>;
+  /** Erro que vale para o conjunto (todos zero). */
+  erroGeral?: string;
+}
+
+/**
+ * Lê as quantidades efetivas digitadas (aceita vírgula ou ponto) e aplica as mesmas regras da
+ * API: obrigatória, não negativa, até 9 dígitos inteiros e 3 casas, inteira para UNIDADE e pelo
+ * menos uma positiva. A API valida de novo; aqui é só para o erro aparecer antes do envio.
+ */
+export function quantidadesEfetivas(itens: Pick<ItemSolicitacao, 'materialId' | 'unidade'>[], digitadas: string[]): ResultadoConclusao {
+  const erros: Record<number, string> = {};
+  const lidas: ItemConclusaoRequest[] = [];
+
+  itens.forEach((item, indice) => {
+    const texto = (digitadas[indice] ?? '').trim().replace(',', '.');
+    if (!texto) {
+      erros[indice] = 'Informe a quantidade recolhida. Use 0 se nada foi recolhido.';
+      return;
+    }
+    if (!/^-?\d+(\.\d+)?$/.test(texto)) {
+      erros[indice] = 'Informe só números, com vírgula para decimais.';
+      return;
+    }
+    const [inteira, decimais = ''] = texto.replace('-', '').split('.');
+    const valor = Number(texto);
+    if (valor < 0) erros[indice] = 'A quantidade não pode ser negativa.';
+    else if (item.unidade === 'UNIDADE' && !Number.isInteger(valor)) erros[indice] = 'Informe um número inteiro de peças.';
+    else if (inteira.replace(/^0+(?=\d)/, '').length > 9 || decimais.replace(/0+$/, '').length > 3) {
+      erros[indice] = 'Use no máximo 9 dígitos inteiros e 3 casas decimais.';
+    } else lidas.push({ materialId: item.materialId, quantidadeEfetiva: valor });
+  });
+
+  if (Object.keys(erros).length) return { erros };
+  if (!lidas.some((item) => item.quantidadeEfetiva > 0)) {
+    return { erros, erroGeral: 'Pelo menos um material precisa ter quantidade maior que zero.' };
+  }
+  return { itens: lidas, erros };
+}
+
+/** Converte os erros da API (`itens[i].quantidadeEfetiva`) para a posição do item na tela. */
+export function errosDosItens(campos: Record<string, string>) {
+  const erros: Record<number, string> = {};
+  for (const [campo, mensagem] of Object.entries(campos)) {
+    const indice = /^itens\[(\d+)\]/.exec(campo)?.[1];
+    if (indice !== undefined) erros[Number(indice)] = mensagem;
+  }
+  return erros;
 }
 
 export type FalhaAcao =

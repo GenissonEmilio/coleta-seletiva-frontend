@@ -72,6 +72,47 @@ function semearSolicitacoes() {
 }
 semearSolicitacoes();
 
+// FE-14: solicitações do ponto 1 já agendada e em recolhimento, com materiais nas três unidades.
+function semearExecucao() {
+  const itens: ItemSolicitacao[] = [
+    { materialId: 2, nomeMaterial: 'Óleo vegetal', unidade: 'LITRO', quantidadeEstimada: 3, quantidadeEfetiva: null },
+    { materialId: 3, nomeMaterial: 'Latas', unidade: 'UNIDADE', quantidadeEstimada: 12, quantidadeEfetiva: null },
+    { materialId: 4, nomeMaterial: 'Vidro', unidade: 'KG', quantidadeEstimada: 2.5, quantidadeEfetiva: null },
+  ];
+  const criadaEm = '2026-12-14T08:00:00-03:00';
+  const agendadaPara = '2026-12-15T09:00:00-03:00';
+  for (const [id, situacao] of [[1014, 'AGENDADA'], [1015, 'EM_RECOLHIMENTO'], [1016, 'EM_RECOLHIMENTO']] as const) {
+    const historico: SolicitacaoResponse['historico'] = [
+      {
+        situacaoAnterior: null, situacaoNova: 'SOLICITADA', ocorridoEm: criadaEm,
+        responsavelTipo: 'MORADOR', responsavelId: 1, motivo: null, agendamentoNovo: null,
+      },
+      {
+        situacaoAnterior: 'SOLICITADA', situacaoNova: 'AGENDADA', ocorridoEm: '2026-12-14T10:00:00-03:00',
+        responsavelTipo: 'OPERADOR', responsavelId: 1, motivo: null, agendamentoNovo: agendadaPara,
+      },
+    ];
+    if (situacao === 'EM_RECOLHIMENTO') {
+      historico.push({
+        situacaoAnterior: 'AGENDADA', situacaoNova: 'EM_RECOLHIMENTO', ocorridoEm: agendadaPara,
+        responsavelTipo: 'OPERADOR', responsavelId: 1, motivo: null, agendamentoNovo: null,
+      });
+    }
+    solicitacoes.set(id, {
+      id, protocolo: `CS-DEMO-${id}`, situacao, versao: historico.length - 1, criadaEm, agendadaPara,
+      concluidaEm: null, moradorId: 1, pontoId: 1,
+      endereco: {
+        enderecoId: 1, logradouro: 'Rua das Flores', numero: '200', semNumero: false,
+        bairro: 'Centro', municipio: 'Aracaju', uf: 'SE', cep: '49000000', complemento: 'Apto 2',
+      },
+      observacoes: 'Deixar na portaria.',
+      itens: itens.map((item) => ({ ...item })),
+      historico,
+    });
+  }
+}
+semearExecucao();
+
 function podeConsultar(contexto: Contexto, registro: SolicitacaoResponse) {
   return contexto.tipo === 'ADMINISTRADOR'
     || (contexto.tipo === 'MORADOR' && contexto.id === registro.moradorId)
@@ -225,12 +266,61 @@ function simularAtendimentoConcorrente(registro: SolicitacaoResponse) {
   registro.versao += 2;
 }
 
-type AcaoMock = 'agendamento' | 'recusa' | 'cancelamento';
+// FE-14: CS-DEMO-1016 simula outro operador concluindo o recolhimento durante a conclusão.
+const ID_CONCLUSAO_CONCORRENTE = 1016;
+const conclusoesConcorrentes = new Set<number>();
+
+function simularConclusaoConcorrente(registro: SolicitacaoResponse) {
+  if (registro.id !== ID_CONCLUSAO_CONCORRENTE || conclusoesConcorrentes.has(registro.id)) return;
+  if (registro.situacao !== 'EM_RECOLHIMENTO') return;
+  conclusoesConcorrentes.add(registro.id);
+
+  const concluidaEm = new Date().toISOString();
+  registro.itens = registro.itens.map((item, indice) => ({ ...item, quantidadeEfetiva: indice === 0 ? item.quantidadeEstimada : 0 }));
+  registro.historico.push({
+    situacaoAnterior: 'EM_RECOLHIMENTO', situacaoNova: 'CONCLUIDA', ocorridoEm: concluidaEm,
+    responsavelTipo: 'OPERADOR', responsavelId: 2, motivo: null, agendamentoNovo: null,
+  });
+  registro.situacao = 'CONCLUIDA';
+  registro.concluidaEm = concluidaEm;
+  registro.versao += 1;
+}
+
+/** Mesmas regras da API para a quantidade efetiva: não negativa, 9 inteiros e 3 casas, inteira para UNIDADE. */
+function validarEfetivos(registro: SolicitacaoResponse, entrada: unknown) {
+  if (!Array.isArray(entrada) || entrada.length !== registro.itens.length) {
+    return entradaInvalida('itens', 'informe uma quantidade efetiva para cada material da solicitação');
+  }
+  const efetivos = new Map<number, number>();
+  for (const [indice, item] of (entrada as { materialId?: unknown; quantidadeEfetiva?: unknown }[]).entries()) {
+    const campo = `itens[${indice}].quantidadeEfetiva`;
+    const copiado = registro.itens.find((atual) => atual.materialId === item.materialId);
+    if (!copiado || efetivos.has(copiado.materialId)) {
+      return entradaInvalida(`itens[${indice}].materialId`, 'material ausente ou repetido na solicitação');
+    }
+    const quantidade = item.quantidadeEfetiva;
+    if (typeof quantidade !== 'number' || !Number.isFinite(quantidade) || quantidade < 0) {
+      return entradaInvalida(campo, 'deve ser maior ou igual a zero');
+    }
+    if (copiado.unidade === 'UNIDADE' && !Number.isInteger(quantidade)) return entradaInvalida(campo, 'deve ser inteira para UNIDADE');
+    if (quantidade >= 1e9 || Number(quantidade.toFixed(3)) !== quantidade) {
+      return entradaInvalida(campo, 'deve ter no máximo 9 dígitos inteiros e 3 casas decimais');
+    }
+    efetivos.set(copiado.materialId, quantidade);
+  }
+  if (![...efetivos.values()].some((quantidade) => quantidade > 0)) {
+    return entradaInvalida('itens', 'ao menos uma quantidade efetiva deve ser positiva');
+  }
+  return efetivos;
+}
+
+type AcaoMock = 'agendamento' | 'recusa' | 'cancelamento' | 'inicio' | 'conclusao';
 const destinoDaAcao: Record<AcaoMock, SituacaoSolicitacao> = {
-  agendamento: 'AGENDADA', recusa: 'RECUSADA', cancelamento: 'CANCELADA',
+  agendamento: 'AGENDADA', recusa: 'RECUSADA', cancelamento: 'CANCELADA', inicio: 'EM_RECOLHIMENTO', conclusao: 'CONCLUIDA',
 };
 const origensDaAcao: Record<AcaoMock, SituacaoSolicitacao[]> = {
   agendamento: ['SOLICITADA'], recusa: ['SOLICITADA'], cancelamento: ['SOLICITADA', 'AGENDADA'],
+  inicio: ['AGENDADA'], conclusao: ['EM_RECOLHIMENTO'],
 };
 
 /** Mesma ordem de respostas da API-12: 403, 404, 400 por campo e 409 de versão ou transição. */
@@ -243,14 +333,21 @@ function executarAcao(acao: AcaoMock, id: number, contexto: Contexto, corpo: Req
   const registro = solicitacoes.get(id);
   if (!registro || !podeConsultar(contexto, registro)) return naoEncontrada();
 
-  const request = JSON.parse(String(corpo ?? '{}')) as { versao?: unknown; agendadaPara?: unknown; motivo?: unknown };
+  const request = JSON.parse(String(corpo ?? '{}')) as { versao?: unknown; agendadaPara?: unknown; motivo?: unknown; itens?: unknown };
   if (typeof request.versao !== 'number' || !Number.isSafeInteger(request.versao) || request.versao < 0) {
     return entradaInvalida('versao', 'deve ser um inteiro não negativo');
   }
 
   let agendamentoNovo: string | null = null;
   let motivo: string | null = null;
-  if (acao === 'agendamento') {
+  let efetivos: Map<number, number> | undefined;
+  if (acao === 'inicio') {
+    // Só a versão: nada mais a validar.
+  } else if (acao === 'conclusao') {
+    const validacao = validarEfetivos(registro, request.itens);
+    if (validacao instanceof Response) return validacao;
+    efetivos = validacao;
+  } else if (acao === 'agendamento') {
     const texto = typeof request.agendadaPara === 'string' ? request.agendadaPara : '';
     if (!/(Z|[+-]\d{2}:\d{2})$/.test(texto) || Number.isNaN(Date.parse(texto))) {
       return entradaInvalida('agendadaPara', 'informe data e hora com fuso horário');
@@ -263,6 +360,7 @@ function executarAcao(acao: AcaoMock, id: number, contexto: Contexto, corpo: Req
   }
 
   simularAtendimentoConcorrente(registro);
+  simularConclusaoConcorrente(registro);
   if (registro.versao !== request.versao) {
     return erro(409, 'CONFLITO_VERSAO', 'A solicitação foi alterada por outra operação. Recarregue e tente novamente.');
   }
@@ -277,6 +375,10 @@ function executarAcao(acao: AcaoMock, id: number, contexto: Contexto, corpo: Req
   });
   registro.situacao = destinoDaAcao[acao];
   if (agendamentoNovo) registro.agendadaPara = agendamentoNovo;
+  if (efetivos) {
+    registro.itens = registro.itens.map((item) => ({ ...item, quantidadeEfetiva: efetivos.get(item.materialId) ?? 0 }));
+    registro.concluidaEm = registro.historico[registro.historico.length - 1].ocorridoEm;
+  }
   registro.versao += 1;
   return json(registro);
 }
@@ -287,7 +389,7 @@ export const fetchComSolicitacoes: typeof fetch = async (input, init) => {
   const raiz = '/api/v1/solicitacoes';
   const rota = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)(\/dados|\/historico)?$/);
   const rotaEndereco = url.pathname.match(/^\/api\/v1\/moradores\/(\d+)\/enderecos$/);
-  const rotaAcao = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)\/(agendamento|recusa|cancelamento)$/);
+  const rotaAcao = url.pathname.match(/^\/api\/v1\/solicitacoes\/(\d+)\/(agendamento|recusa|cancelamento|inicio|conclusao)$/);
   if (url.pathname.startsWith('/api/v1/publico/') || url.pathname === raiz || rota) {
     await (preparar ??= prepararPontos(url));
   }

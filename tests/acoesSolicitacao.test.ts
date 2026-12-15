@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  acoesDisponiveis, classificarFalha, descreverMudanca, formatarHoraDigitada, instanteAgendamento,
+  acoesDisponiveis, classificarFalha, descreverMudanca, errosDosItens, formatarHoraDigitada, instanteAgendamento,
+  quantidadesEfetivas,
 } from '../src/components/acoesSolicitacao';
 import { ApiError } from '../src/services/http';
 import type { Contexto } from '../src/types/api';
@@ -11,14 +12,18 @@ const morador: Contexto = { tipo: 'MORADOR', id: 3, nome: 'Morador fictício', p
 const admin: Contexto = { tipo: 'ADMINISTRADOR', id: null, nome: 'Admin fictício', pontoIds: [] };
 const base = { pontoId: 1, moradorId: 3 };
 
-test('operador do ponto agenda, recusa e cancela solicitada; só cancela agendada', () => {
+test('operador do ponto: agenda, recusa e cancela solicitada; inicia ou cancela agendada; conclui em recolhimento', () => {
   assert.deepEqual(acoesDisponiveis(operador, { ...base, situacao: 'SOLICITADA' }), ['agendar', 'recusar', 'cancelar']);
-  assert.deepEqual(acoesDisponiveis(operador, { ...base, situacao: 'AGENDADA' }), ['cancelar']);
-  assert.deepEqual(acoesDisponiveis(operador, { ...base, pontoId: 2, situacao: 'SOLICITADA' }), []);
+  assert.deepEqual(acoesDisponiveis(operador, { ...base, situacao: 'AGENDADA' }), ['iniciar', 'cancelar']);
+  assert.deepEqual(acoesDisponiveis(operador, { ...base, situacao: 'EM_RECOLHIMENTO' }), ['concluir']);
+  assert.deepEqual(acoesDisponiveis(operador, { ...base, pontoId: 2, situacao: 'AGENDADA' }), []);
+  assert.deepEqual(acoesDisponiveis(operador, { ...base, pontoId: 2, situacao: 'EM_RECOLHIMENTO' }), []);
 });
 
-test('estado iniciado ou final não oferece ações de FE-13', () => {
-  for (const situacao of ['EM_RECOLHIMENTO', 'CONCLUIDA', 'RECUSADA', 'CANCELADA'] as const) {
+test('morador não inicia nem conclui; situação final não oferece ações', () => {
+  assert.deepEqual(acoesDisponiveis(morador, { ...base, situacao: 'EM_RECOLHIMENTO' }), []);
+  assert.deepEqual(acoesDisponiveis(admin, { ...base, situacao: 'EM_RECOLHIMENTO' }), []);
+  for (const situacao of ['CONCLUIDA', 'RECUSADA', 'CANCELADA'] as const) {
     assert.deepEqual(acoesDisponiveis(operador, { ...base, situacao }), []);
     assert.deepEqual(acoesDisponiveis(morador, { ...base, situacao }), []);
   }
@@ -75,4 +80,48 @@ test('releitura explica o que mudou desde a versão da tela', () => {
   assert.match(texto, /Nada do seu envio foi gravado/);
   assert.match(descreverMudanca({ situacao: 'AGENDADA', versao: 1, agendadaPara: null },
     { situacao: 'AGENDADA', versao: 1, agendadaPara: null }, formatar), /não encontrou mudanças/);
+});
+
+const itensConclusao = [
+  { materialId: 4, unidade: 'KG' as const },
+  { materialId: 3, unidade: 'UNIDADE' as const },
+  { materialId: 2, unidade: 'LITRO' as const },
+];
+
+test('conclusão aceita zero em um item quando outro é positivo, com vírgula decimal', () => {
+  assert.deepEqual(quantidadesEfetivas(itensConclusao, ['2,5', '0', '1.250']), {
+    itens: [
+      { materialId: 4, quantidadeEfetiva: 2.5 },
+      { materialId: 3, quantidadeEfetiva: 0 },
+      { materialId: 2, quantidadeEfetiva: 1.25 },
+    ],
+    erros: {},
+  });
+});
+
+test('conclusão rejeita todos zero, negativos, peça fracionária, vazio e precisão demais', () => {
+  const todosZero = quantidadesEfetivas(itensConclusao, ['0', '0', '0,000']);
+  assert.equal(todosZero.itens, undefined);
+  assert.match(todosZero.erroGeral ?? '', /maior que zero/);
+
+  const invalidos = quantidadesEfetivas(itensConclusao, ['-1', '2,5', '']);
+  assert.equal(invalidos.itens, undefined);
+  assert.match(invalidos.erros[0], /negativa/);
+  assert.match(invalidos.erros[1], /inteiro de peças/);
+  assert.match(invalidos.erros[2], /Use 0/);
+
+  const precisao = quantidadesEfetivas(itensConclusao, ['1,2345', '1000000000', 'abc']);
+  assert.match(precisao.erros[0], /3 casas/);
+  assert.match(precisao.erros[1], /9 dígitos/);
+  assert.match(precisao.erros[2], /só números/);
+
+  // "2.000" é inteiro: peça aceita.
+  assert.deepEqual(quantidadesEfetivas([{ materialId: 3, unidade: 'UNIDADE' }], ['2,000']).itens,
+    [{ materialId: 3, quantidadeEfetiva: 2 }]);
+});
+
+test('erros de campo da API voltam para o item da tela', () => {
+  assert.deepEqual(errosDosItens({
+    'itens[1].quantidadeEfetiva': 'deve ser inteira para UNIDADE', versao: 'inválida',
+  }), { 1: 'deve ser inteira para UNIDADE' });
 });

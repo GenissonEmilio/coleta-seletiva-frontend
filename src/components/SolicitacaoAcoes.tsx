@@ -2,8 +2,8 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Button, Card, ConfirmDialog, Field, Notice } from './ui';
 import {
-  acoesDisponiveis, classificarFalha, formatarDataDigitada, formatarDataHora, formatarHoraDigitada,
-  instanteAgendamento,
+  acoesDisponiveis, classificarFalha, errosDosItens, formatarDataDigitada, formatarDataHora, formatarHoraDigitada,
+  instanteAgendamento, quantidadeLegivel, quantidadesEfetivas, unidadesCurtas,
 } from './acoesSolicitacao';
 import type { AcaoSolicitacao } from './acoesSolicitacao';
 import { solicitacoesService } from '../services/solicitacoes';
@@ -22,17 +22,24 @@ type ErrosAgendamento = { data?: string; hora?: string };
 
 function orientacao(contexto: Contexto, acoes: AcaoSolicitacao[]) {
   if (acoes.includes('agendar')) return 'Agende uma data futura ou encerre a solicitação informando o motivo.';
+  if (acoes.includes('iniciar')) return 'Inicie o recolhimento ao chegar ao endereço. Depois do início, não é mais possível cancelar.';
+  if (acoes.includes('concluir')) return 'Informe quanto foi recolhido de cada material para concluir. Use 0 para o que não foi recolhido.';
   if (contexto.tipo === 'OPERADOR') return 'O cancelamento ainda é possível antes do início do recolhimento.';
   return 'Você pode cancelar enquanto o recolhimento não começou. O motivo fica no histórico.';
 }
 
-/** Agendar, recusar e cancelar (FE-13). Envia a versão lida e nunca reenvia sozinho. */
+/**
+ * Agendar, recusar e cancelar (FE-13); iniciar e concluir com quantidades efetivas (FE-14).
+ * Envia a versão lida e nunca reenvia sozinho.
+ */
 export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onConflito }: Props) {
   const { width } = useWindowDimensions();
   const [aberta, setAberta] = useState<AcaoSolicitacao | null>(null);
   const [data, setData] = useState('');
   const [hora, setHora] = useState('');
   const [erros, setErros] = useState<ErrosAgendamento>({});
+  const [efetivas, setEfetivas] = useState<string[]>([]);
+  const [errosItens, setErrosItens] = useState<Record<number, string>>({});
   const [erroEnvio, setErroEnvio] = useState('');
   const [enviando, setEnviando] = useState(false);
   const emAndamento = useRef(false);
@@ -45,6 +52,8 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
 
   function abrir(acao: AcaoSolicitacao) {
     setErros({});
+    setErrosItens({});
+    if (acao === 'concluir') setEfetivas(solicitacao.itens.map(() => ''));
     setErroEnvio('');
     setAberta(acao);
   }
@@ -73,8 +82,13 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
         onConflito(resultado.mensagem);
       } else if (resultado.tipo === 'campos' && resultado.campos.agendadaPara) {
         setErros({ data: resultado.campos.agendadaPara });
+      } else if (resultado.tipo === 'campos' && Object.keys(errosDosItens(resultado.campos)).length) {
+        setErrosItens(errosDosItens(resultado.campos));
+        setErroEnvio(resultado.campos.itens ?? '');
       } else {
-        setErroEnvio(resultado.tipo === 'campos' ? resultado.campos.motivo ?? resultado.mensagem : resultado.mensagem);
+        setErroEnvio(resultado.tipo === 'campos'
+          ? resultado.campos.motivo ?? resultado.campos.itens ?? resultado.mensagem
+          : resultado.mensagem);
       }
     } finally {
       emAndamento.current = false;
@@ -88,6 +102,20 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
     if (!agendadaPara) return;
     void enviar(() => solicitacoesService.agendar(id, { versao, agendadaPara }),
       (atualizada) => `Recolhimento agendado para ${formatarDataHora(atualizada.agendadaPara ?? agendadaPara)}.`);
+  }
+
+  function iniciar() {
+    void enviar(() => solicitacoesService.iniciar(id, { versao }),
+      () => 'Recolhimento iniciado. Ao terminar, informe as quantidades recolhidas para concluir.');
+  }
+
+  function concluir() {
+    const { itens, erros: invalidos, erroGeral } = quantidadesEfetivas(solicitacao.itens, efetivas);
+    setErrosItens(invalidos);
+    setErroEnvio(erroGeral ?? '');
+    if (!itens) return;
+    void enviar(() => solicitacoesService.concluir(id, { versao, itens }),
+      (atualizada) => `Recolhimento concluído${atualizada.concluidaEm ? ` em ${formatarDataHora(atualizada.concluidaEm)}` : ''}.`);
   }
 
   function encerrar(acao: 'recusar' | 'cancelar', motivo?: string) {
@@ -123,8 +151,42 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
             <Button label="Voltar" variant="ghost" onPress={fechar} disabled={enviando} />
           </View>
         </View>
+      ) : aberta === 'concluir' ? (
+        <View style={styles.formulario}>
+          {/* Um campo por material, na unidade copiada da solicitação; a estimativa serve de referência. */}
+          <View style={amplo ? styles.linhaCampos : styles.colunaCampos}>
+            {solicitacao.itens.map((item, indice) => (
+              <View key={item.materialId} style={amplo ? styles.campo : undefined}>
+                <Field label={`${item.nomeMaterial} (${unidadesCurtas[item.unidade]})`} required value={efetivas[indice] ?? ''}
+                  placeholder={`Estimado: ${quantidadeLegivel(item.quantidadeEstimada)}`}
+                  inputMode={item.unidade === 'UNIDADE' ? 'numeric' : 'decimal'} error={errosItens[indice]} editable={!enviando}
+                  testID={`efetiva-${item.materialId}`}
+                  onChangeText={(valor) => {
+                    setEfetivas((atuais) => atuais.map((atual, posicao) => (posicao === indice ? valor : atual)));
+                    setErrosItens(({ [indice]: _removido, ...resto }) => resto);
+                    setErroEnvio('');
+                  }} />
+                <Text style={styles.dica}>
+                  {item.unidade === 'UNIDADE' ? 'Peças inteiras.' : 'Até 3 casas decimais.'}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Text style={styles.dica}>Use 0 para o material que não foi recolhido. Pelo menos um precisa ser maior que zero.</Text>
+          {erroEnvio ? <Notice tone="error" message={erroEnvio} /> : null}
+          <View style={[styles.botoes, amplo && styles.botoesAmplos]}>
+            <Button label="Confirmar conclusão" onPress={concluir} loading={enviando} testID="confirmar-conclusao" />
+            <Button label="Voltar" variant="ghost" onPress={fechar} disabled={enviando} />
+          </View>
+        </View>
       ) : (
         <View style={[styles.botoes, amplo && styles.botoesAmplos]}>
+          {acoes.includes('iniciar') ? (
+            <Button label="Iniciar recolhimento" onPress={() => abrir('iniciar')} disabled={enviando} />
+          ) : null}
+          {acoes.includes('concluir') ? (
+            <Button label="Concluir recolhimento" onPress={() => abrir('concluir')} disabled={enviando} />
+          ) : null}
           {acoes.includes('agendar') ? (
             <Button label="Agendar recolhimento" onPress={() => abrir('agendar')} disabled={enviando} />
           ) : null}
@@ -136,6 +198,12 @@ export default function SolicitacaoAcoes({ solicitacao, contexto, onSuccess, onC
           ) : null}
         </View>
       )}
+
+      <ConfirmDialog visible={aberta === 'iniciar'} title={`Iniciar o recolhimento de ${protocolo}?`}
+        message="A solicitação passa para Em recolhimento e o início fica no histórico. Depois disso, ela não pode mais ser cancelada."
+        confirmLabel="Iniciar recolhimento" cancelLabel="Voltar" loading={enviando}
+        error={aberta === 'iniciar' ? erroEnvio : undefined}
+        onConfirm={iniciar} onCancel={fechar} />
 
       <ConfirmDialog visible={aberta === 'recusar'} title={`Recusar ${protocolo}?`}
         message="A recusa encerra a solicitação e não pode ser desfeita. O motivo fica no histórico e o morador poderá vê-lo."
