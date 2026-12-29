@@ -630,9 +630,11 @@ const styles = StyleSheet.create({
   input: {
     width: '100%', minHeight: 48, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1,
     borderColor: colors.borderControl, borderRadius: radius.control, color: colors.text, backgroundColor: colors.surface, fontSize: 16,
+    // No Android, criar o contorno só ao focar apaga o recuo do texto; por isso ele já existe, transparente.
+    outlineColor: 'transparent', outlineStyle: 'solid', outlineWidth: 3,
   },
   inputDisabled: { backgroundColor: colors.background, color: colors.muted },
-  inputFocused: { borderColor: colors.primary, outlineColor: colors.accent, outlineStyle: 'solid', outlineWidth: 3 },
+  inputFocused: { borderColor: colors.primary, outlineColor: colors.accent },
   multiline: { minHeight: 104, textAlignVertical: 'top' },
   invalid: { borderColor: colors.danger },
   error: { color: colors.danger, fontSize: 14, lineHeight: 20, fontWeight: '600' },
