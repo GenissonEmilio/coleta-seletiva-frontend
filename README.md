@@ -18,7 +18,7 @@ reprodução. Funciona em 360 px e 1366 px.
 | --- | --- | --- |
 | Node.js | 22.23.1 (o CI usa esta; também funcionam 24.3 ou mais novo, dentro de `engines`) | `.nvmrc`, `package.json` |
 | npm | 10.9.8 | `packageManager` |
-| Expo SDK | 58.1.3 | `package.json` e `package-lock.json` |
+| Expo SDK | 58.1.5 | `package.json` e `package-lock.json` |
 | React Native / React Native Web | 0.88.2 / 0.21.4 | idem |
 | React | 19.3.0 | idem |
 | React Navigation | 7.5.3 (`bottom-tabs` 7.22.1) | idem |
